@@ -3,451 +3,1674 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Customer Lifetime Value (CLV) Prediction Studio</title>
+  <title>CustomerIQ – CLV Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <style>
     :root {
       --bg: #F8FAFC;
       --surface: #FFFFFF;
+      --surface-alt: #F1F5F9;
+      --sidebar-bg: #0F172A;
+      --sidebar-hover: rgba(255, 255, 255, 0.08);
+      --sidebar-active: linear-gradient(90deg, #1E3A8A 0%, #6D28D9 100%);
       --navy-dark: #0F172A;
       --navy: #1E3A8A;
+      --blue: #2563EB;
       --purple: #6D28D9;
-      --slate: #475569;
+      --purple-soft: #EDE9FE;
+      --blue-soft: #DBEAFE;
+      --text: #0F172A;
+      --text-secondary: #475569;
       --muted: #64748B;
       --border: #E2E8F0;
-      --danger: #DC2626;
       --success: #059669;
+      --success-bg: #ECFDF5;
+      --warning: #D97706;
+      --warning-bg: #FFFBEB;
+      --danger: #DC2626;
+      --danger-bg: #FEF2F2;
+      --teal: #0D9488;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+      --sidebar-width: 260px;
     }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: var(--bg);
-      color: var(--navy-dark);
+      color: var(--text);
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    .container {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 1.25rem 1.5rem 3rem;
-    }
-    .hero {
-      background: linear-gradient(120deg, #0F172A 0%, #1E3A8A 60%, #6D28D9 100%);
-      color: #FFFFFF;
-      padding: 1.5rem 1.75rem;
-      border-radius: 14px;
-      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
-      margin-bottom: 1.25rem;
+
+    .app-shell {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
+      min-height: 100vh;
     }
-    .hero h1 {
-      margin: 0;
-      font-size: 1.45rem;
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--sidebar-bg);
+      color: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 40;
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      transition: transform 0.2s ease;
+    }
+
+    .brand {
+      padding: 1.35rem 1.25rem 1.15rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563EB 0%, #7C3AED 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+
+    .brand-title {
+      font-size: 0.98rem;
       font-weight: 700;
       letter-spacing: -0.02em;
+      color: #FFFFFF;
+      line-height: 1.2;
     }
-    .hero p {
-      margin: 0.35rem 0 0;
-      color: #CBD5E1;
-      font-size: 0.9rem;
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: #94A3B8;
+      margin-top: 2px;
     }
-    .upload-box {
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+
+    .nav-section-label {
+      padding: 1rem 1.25rem 0.4rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748B;
+    }
+
+    .nav-list {
+      list-style: none;
+      margin: 0;
+      padding: 0.25rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.68rem 0.85rem;
+      border: none;
       border-radius: 10px;
-      padding: 0.75rem 1rem;
+      background: transparent;
+      color: #CBD5E1;
+      font-family: inherit;
+      font-size: 0.87rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-btn:hover {
+      background: var(--sidebar-hover);
+      color: #FFFFFF;
+    }
+
+    .nav-btn.active {
+      background: var(--sidebar-active);
+      color: #FFFFFF;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(30, 58, 138, 0.35);
+    }
+
+    .nav-btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      opacity: 0.88;
+    }
+
+    .sidebar-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.75rem;
+      color: #94A3B8;
+    }
+
+    .sidebar-footer strong {
+      color: #E2E8F0;
+      display: block;
+      margin-bottom: 0.2rem;
+      font-weight: 600;
+    }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      margin-left: var(--sidebar-width);
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.85rem 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.42rem 0.55rem;
+      cursor: pointer;
+      color: var(--navy-dark);
+    }
+
+    .page-heading {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--navy-dark);
+    }
+
+    .page-subheading {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .topbar-right {
       display: flex;
       align-items: center;
       gap: 0.65rem;
       flex-wrap: wrap;
     }
-    .upload-box input[type="file"] {
-      color: #FFFFFF;
-      font-size: 0.82rem;
-      max-width: 220px;
-    }
-    .btn {
-      background: #FFFFFF;
-      color: var(--navy);
-      border: none;
-      border-radius: 8px;
-      padding: 0.5rem 0.95rem;
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.34rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
       font-weight: 600;
-      font-size: 0.85rem;
-      cursor: pointer;
-      transition: transform 0.1s ease, opacity 0.15s ease;
-    }
-    .btn:hover { opacity: 0.92; }
-    .btn-primary {
-      background: linear-gradient(90deg, var(--navy), var(--purple));
-      color: #FFFFFF;
-    }
-    .tabs {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 0.65rem;
-    }
-    .tab-btn {
-      background: var(--surface);
-      color: var(--slate);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.55rem 1rem;
-      font-weight: 600;
-      font-size: 0.88rem;
-      cursor: pointer;
+      background: var(--surface);
+      color: var(--text-secondary);
     }
-    .tab-btn.active {
-      background: #EEF2FF;
-      color: var(--navy);
-      border-color: var(--navy);
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
     }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+
+    .pill-dot.online { background: var(--success); }
+    .pill-dot.offline { background: var(--danger); }
+
+    .content-wrap {
+      padding: 1.4rem 1.75rem 2.5rem;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Pages */
+    .page-panel { display: none; }
+    .page-panel.active { display: block; }
+
+    /* Grids & Cards */
     .grid-4 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 0.9rem;
-      margin-bottom: 1.15rem;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
     }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.15rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.1rem;
+      margin-bottom: 1.25rem;
     }
+
+    .grid-pred {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 1.15rem;
+      margin-bottom: 1.25rem;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.1rem 1.25rem;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      border-radius: var(--radius);
+      padding: 1.2rem 1.3rem;
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
     }
-    .kpi {
-      border-top: 3px solid var(--navy);
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
     }
-    .kpi.purple {
-      border-top-color: var(--purple);
+
+    .card-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--navy-dark);
+      letter-spacing: -0.01em;
     }
+
+    .card-sub {
+      margin: 0.15rem 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      padding: 1.15rem 1.25rem;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--blue);
+    }
+
+    .kpi-card.purple::before { background: var(--purple); }
+    .kpi-card.teal::before { background: var(--teal); }
+    .kpi-card.navy::before { background: var(--navy); }
+    .kpi-card.danger::before { background: var(--danger); }
+
     .kpi-label {
-      font-size: 0.74rem;
+      font-size: 0.73rem;
+      font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--muted);
-      font-weight: 600;
     }
+
     .kpi-value {
-      font-size: 1.5rem;
+      font-size: 1.58rem;
       font-weight: 700;
       color: var(--navy-dark);
-      margin-top: 0.25rem;
+      margin-top: 0.35rem;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
     }
-    .kpi-sub {
-      font-size: 0.78rem;
+
+    .kpi-foot {
+      margin-top: 0.35rem;
+      font-size: 0.77rem;
       color: var(--muted);
-      margin-top: 0.2rem;
     }
-    h2 {
-      font-size: 1.1rem;
-      margin: 0 0 0.75rem;
+
+    .chart-wrap {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+
+    .chart-wrap.tall {
+      height: 325px;
+    }
+
+    .chart-empty {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 1.25rem;
+      background: var(--surface-alt);
+      border-radius: 10px;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+    .chart-empty.visible {
+      display: flex;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.56rem 1rem;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
       color: var(--navy-dark);
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
     }
+
+    .btn:hover { background: var(--surface-alt); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(90deg, var(--navy) 0%, var(--purple) 100%);
+      color: #FFFFFF;
+      border: none;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(90deg, #1E40AF 0%, #5B21B6 100%);
+    }
+
+    .btn-sm {
+      padding: 0.36rem 0.72rem;
+      font-size: 0.78rem;
+      border-radius: 7px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.3rem;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 0.52rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      color: var(--navy-dark);
+      background: var(--surface);
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    /* Tables */
+    .table-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.85rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
+      white-space: nowrap;
     }
+
     th, td {
+      padding: 0.62rem 0.8rem;
       text-align: left;
-      padding: 0.55rem 0.65rem;
       border-bottom: 1px solid var(--border);
     }
+
     th {
-      background: #F1F5F9;
-      color: var(--slate);
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tbody tr:hover { background: #F8FAFC; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.58rem;
+      border-radius: 999px;
+      font-size: 0.73rem;
       font-weight: 600;
-      font-size: 0.78rem;
+    }
+
+    .badge-high { background: #DBEAFE; color: #1E3A8A; }
+    .badge-loyal { background: #EDE9FE; color: #5B21B6; }
+    .badge-potential { background: #CCFBF1; color: #0F766E; }
+    .badge-risk { background: #FEE2E2; color: #B91C1C; }
+    .badge-ok { background: var(--success-bg); color: var(--success); }
+    .badge-warn { background: var(--warning-bg); color: var(--warning); }
+
+    /* Banners & Loaders */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.78rem 1rem;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      margin-bottom: 1.1rem;
+      font-weight: 500;
+    }
+
+    .alert-banner.visible { display: flex; }
+    .alert-banner.info { background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; }
+    .alert-banner.success { background: var(--success-bg); color: #065F46; border: 1px solid #A7F3D0; }
+    .alert-banner.error { background: var(--danger-bg); color: #991B1B; border: 1px solid #FECACA; }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #FFFFFF;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      display: inline-block;
+    }
+
+    .spinner.dark {
+      border-color: rgba(30, 58, 138, 0.2);
+      border-top-color: var(--navy);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Prediction Result Cards */
+    .pred-highlight {
+      border-radius: 12px;
+      padding: 1.05rem 1.15rem;
+      background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 62%, #6D28D9 100%);
+      color: #FFFFFF;
+      margin-bottom: 0.9rem;
+    }
+
+    .pred-highlight .label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #CBD5E1;
+      font-weight: 600;
+    }
+
+    .pred-highlight .val {
+      font-size: 1.95rem;
+      font-weight: 700;
+      margin: 0.2rem 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .prob-box {
+      border: 1px solid #DDD6FE;
+      background: #F5F3FF;
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .feature-chips {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.6rem;
+      margin: 0.75rem 0;
+    }
+
+    .feature-chip {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.55rem 0.7rem;
+    }
+
+    .feature-chip span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 600;
       text-transform: uppercase;
     }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 0.85rem;
+
+    .feature-chip strong {
+      font-size: 0.95rem;
+      color: var(--navy-dark);
+      font-variant-numeric: tabular-nums;
     }
-    label {
-      display: block;
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #CBD5E1;
+      border-radius: 14px;
+      padding: 2.2rem 1.5rem;
+      text-align: center;
+      background: #F8FAFC;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--blue);
+      background: #EFF6FF;
+    }
+
+    .dropzone-compact {
+      padding: 1rem;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      padding: 0.38rem 0.8rem;
+      border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 600;
-      color: var(--slate);
-      margin-bottom: 0.25rem;
-    }
-    input[type="number"], select {
-      width: 100%;
-      padding: 0.48rem 0.6rem;
       border: 1px solid var(--border);
-      border-radius: 7px;
-      font-size: 0.88rem;
-      background: #FFFFFF;
+      background: var(--surface);
+      color: var(--text-secondary);
+      cursor: pointer;
     }
-    .status-banner {
-      padding: 0.65rem 0.95rem;
-      border-radius: 8px;
-      font-size: 0.86rem;
-      margin-bottom: 1rem;
+
+    .filter-pill.active {
+      background: var(--navy);
+      color: #FFFFFF;
+      border-color: var(--navy);
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .sidebar-backdrop {
       display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 35;
     }
-    .status-banner.error {
-      display: block;
-      background: #FEF2F2;
-      color: var(--danger);
-      border: 1px solid #FECACA;
+
+    /* Responsive */
+    @media (max-width: 1180px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-pred { grid-template-columns: 1fr; }
     }
-    .status-banner.success {
-      display: block;
-      background: #ECFDF5;
-      color: var(--success);
-      border: 1px solid #A7F3D0;
+
+    @media (max-width: 920px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .main-area { margin-left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .grid-2 { grid-template-columns: 1fr; }
     }
-    canvas {
-      max-height: 320px;
+
+    @media (max-width: 600px) {
+      .content-wrap { padding: 1rem; }
+      .topbar { padding: 0.75rem 1rem; }
+      .grid-4, .grid-3, .form-grid-3, .form-grid-2, .feature-chips {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header class="hero">
-      <div>
-        <h1>A Data-Driven Approach to Customer Lifetime Value Prediction</h1>
-        <p>RFM Behavioral Analytics &amp; 200-Tree Random Forest Regressor (90-Day FutureCLV Forecasting)</p>
-      </div>
-      <div class="upload-box">
-        <input type="file" id="csvFileInput" accept=".csv" />
-        <button class="btn" id="uploadBtn" type="button">Upload &amp; Test CSV</button>
-      </div>
-    </header>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
-    <div id="statusBanner" class="status-banner"></div>
-
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="overview">A. Project Overview</button>
-      <button class="tab-btn" data-tab="analytics">B. Customer Analytics</button>
-      <button class="tab-btn" data-tab="prediction">C. CLV Prediction &amp; Accuracy</button>
-      <button class="tab-btn" data-tab="insights">D. Model Insights</button>
-    </nav>
-
-    <!-- Section A -->
-    <section id="tab-overview" class="tab-panel active">
-      <div class="grid-4">
-        <div class="card kpi">
-          <div class="kpi-label">Active Dataset</div>
-          <div class="kpi-value" id="ovDataset" style="font-size:1.05rem;">—</div>
-          <div class="kpi-sub" id="ovDateRange">—</div>
+    <!-- Navy Blue Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18" />
+            <path d="M18 9l-5 5-4-4-3 3" />
+          </svg>
         </div>
-        <div class="card kpi purple">
-          <div class="kpi-label">Total Customers</div>
-          <div class="kpi-value" id="ovCustomers">—</div>
-          <div class="kpi-sub">Unique cleaned CustomerIDs</div>
-        </div>
-        <div class="card kpi">
-          <div class="kpi-label">Total Transactions</div>
-          <div class="kpi-value" id="ovTransactions">—</div>
-          <div class="kpi-sub">Non-cancelled invoices</div>
-        </div>
-        <div class="card kpi purple">
-          <div class="kpi-label">Total Revenue</div>
-          <div class="kpi-value" id="ovRevenue">—</div>
-          <div class="kpi-sub">Quantity &times; UnitPrice</div>
+        <div>
+          <div class="brand-title">CustomerIQ</div>
+          <div class="brand-sub">CLV Intelligence</div>
         </div>
       </div>
 
-      <div class="grid-2">
-        <div class="card">
-          <h2>Project Architecture &amp; Pipeline</h2>
-          <p style="font-size:0.9rem;color:#334155;">
-            This application ingests Kaggle Online Retail transaction logs, cleans invalid/cancelled records,
-            engineers historical <strong>RFM</strong> behavioral features (<code>Recency</code>, <code>Frequency</code>,
-            <code>Monetary</code>, <code>AverageOrderValue</code>, <code>TotalQuantity</code>, <code>Tenure</code>),
-            and runs a trained <strong>Random Forest Regressor</strong> (<code>n_estimators=200</code>,
-            <code>max_depth=10</code>) to predict each customer's 90-day <strong>FutureCLV</strong> without data leakage.
-          </p>
-        </div>
-        <div class="card">
-          <h2>Data Preprocessing Audit</h2>
-          <table>
-            <thead><tr><th>Cleaning Step</th><th>Count</th></tr></thead>
-            <tbody id="auditTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+      <div class="nav-section-label">Analytics Suite</div>
+      <ul class="nav-list">
+        <li>
+          <button class="nav-btn active" data-page="dashboard" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            Dashboard
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-page="analytics" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Customer Analytics
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-page="prediction" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            CLV Prediction
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-page="probability" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20c4-12 14-12 18 0"/><line x1="3" y1="20" x2="21" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            Probability Analysis
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-page="performance" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M12 7v1M17 12h-1M7 12H6"/></svg>
+            Model Performance
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-page="segmentation" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+            Customer Segmentation
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-page="upload" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Dataset Upload
+          </button>
+        </li>
+      </ul>
 
-    <!-- Section B -->
-    <section id="tab-analytics" class="tab-panel">
-      <div class="grid-4">
-        <div class="card kpi">
-          <div class="kpi-label">Mean Recency</div>
-          <div class="kpi-value" id="anRecency">—</div>
-          <div class="kpi-sub">Days since last purchase</div>
-        </div>
-        <div class="card kpi purple">
-          <div class="kpi-label">Mean Frequency</div>
-          <div class="kpi-value" id="anFrequency">—</div>
-          <div class="kpi-sub">Invoices per customer</div>
-        </div>
-        <div class="card kpi">
-          <div class="kpi-label">Mean Monetary</div>
-          <div class="kpi-value" id="anMonetary">—</div>
-          <div class="kpi-sub">Historical customer spend</div>
-        </div>
-        <div class="card kpi purple">
-          <div class="kpi-label">Mean Avg Order Value</div>
-          <div class="kpi-value" id="anAOV">—</div>
-          <div class="kpi-sub">Monetary / Frequency</div>
-        </div>
+      <div class="sidebar-footer">
+        <strong>Hybrid CLV Engine</strong>
+        Probability Models + Random Forest Regressor (90-Day Forecast)
       </div>
+    </aside>
 
-      <div class="grid-2">
-        <div class="card">
-          <h2>Top 10 Customers by Historical Spend</h2>
-          <canvas id="topCustomersChart"></canvas>
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="topbarTitle" class="page-heading">Dashboard</h1>
+            <p id="topbarSubtitle" class="page-subheading">Executive customer lifetime value &amp; revenue intelligence</p>
+          </div>
         </div>
-        <div class="card">
-          <h2>Top 10 Customer RFM Breakdown</h2>
-          <table>
-            <thead>
-              <tr><th>CustomerID</th><th>Monetary</th><th>Freq</th><th>Recency</th><th>Pred. CLV</th></tr>
-            </thead>
-            <tbody id="top10TableBody"></tbody>
-          </table>
+        <div class="topbar-right">
+          <span class="pill" id="datasetPill">Dataset: —</span>
+          <span class="pill" id="healthPill"><span class="pill-dot" id="healthDot"></span><span id="healthText">Checking model...</span></span>
+          <button class="btn btn-primary btn-sm" id="quickUploadNavBtn" type="button">Upload Dataset</button>
         </div>
-      </div>
+      </header>
 
-      <div class="grid-2">
-        <div class="card">
-          <h2>Customer Purchase Frequency Distribution</h2>
-          <canvas id="freqChart"></canvas>
+      <main class="content-wrap">
+        <div id="globalAlert" class="alert-banner" role="status">
+          <span id="globalAlertText"></span>
+          <button type="button" class="btn btn-sm" id="globalAlertClose" aria-label="Dismiss">Dismiss</button>
         </div>
-        <div class="card">
-          <h2>Customer Revenue Distribution</h2>
-          <canvas id="monChart"></canvas>
-        </div>
-      </div>
-    </section>
 
-    <!-- Section C -->
-    <section id="tab-prediction" class="tab-panel">
-      <div class="grid-4">
-        <div class="card kpi">
-          <div class="kpi-label">Test MAE</div>
-          <div class="kpi-value" id="evMAE">—</div>
-          <div class="kpi-sub" id="evSplitInfo">20% temporal holdout</div>
-        </div>
-        <div class="card kpi purple">
-          <div class="kpi-label">Test RMSE</div>
-          <div class="kpi-value" id="evRMSE">—</div>
-          <div class="kpi-sub" id="evCutoff">Cutoff date</div>
-        </div>
-        <div class="card kpi">
-          <div class="kpi-label">Test R&sup2; Score</div>
-          <div class="kpi-value" id="evR2">—</div>
-          <div class="kpi-sub">90-Day FutureCLV accuracy</div>
-        </div>
-        <div class="card kpi purple">
-          <div class="kpi-label">Model Configuration</div>
-          <div class="kpi-value" style="font-size:1.05rem;">Random Forest</div>
-          <div class="kpi-sub">200 trees &bull; max_depth=10</div>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h2>Actual vs. Predicted 90-Day FutureCLV</h2>
-          <canvas id="scatterChart"></canvas>
-        </div>
-        <div class="card">
-          <h2>Individual Customer Prediction</h2>
-          <label for="customerSearch">Filter / Search Customer ID</label>
-          <input type="text" id="customerSearch" placeholder="Type Customer ID..." style="width:100%;padding:0.44rem 0.6rem;border:1px solid var(--border);border-radius:7px;margin-bottom:0.45rem;font-size:0.86rem;" />
-          <label for="customerSelect">Select Customer ID</label>
-          <select id="customerSelect"></select>
-          <div style="margin-top:0.85rem;">
-            <div class="card kpi purple" style="padding:0.85rem;">
-              <div class="kpi-label">Forward Predicted 90-Day FutureCLV</div>
-              <div class="kpi-value" id="selCustCLV">—</div>
-              <div class="kpi-sub" id="selCustMeta">—</div>
-              <div class="kpi-sub" id="selCustHoldout" style="color:var(--navy);font-weight:600;margin-top:0.35rem;">—</div>
+        <!-- PAGE 1: MAIN DASHBOARD -->
+        <section id="page-dashboard" class="page-panel active">
+          <div class="grid-4">
+            <div class="card kpi-card navy">
+              <div class="kpi-label">Total Customers</div>
+              <div class="kpi-value" id="dashTotalCustomers">—</div>
+              <div class="kpi-foot" id="dashDateRange">—</div>
+            </div>
+            <div class="card kpi-card purple">
+              <div class="kpi-label">Total Revenue</div>
+              <div class="kpi-value" id="dashTotalRevenue">—</div>
+              <div class="kpi-foot" id="dashTotalTxns">—</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">Avg Customer Lifetime Value</div>
+              <div class="kpi-value" id="dashAvgCLV">—</div>
+              <div class="kpi-foot" id="dashAvgCLVSub">Mean 90-day RF forecast</div>
+            </div>
+            <div class="card kpi-card teal">
+              <div class="kpi-label">High Value Customers</div>
+              <div class="kpi-value" id="dashHighValueCount">—</div>
+              <div class="kpi-foot" id="dashHighValueShare">—</div>
             </div>
           </div>
-          <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" id="downloadPredsBtn">Download Predictions CSV</button>
-            <button type="button" class="btn" id="downloadHoldoutBtn" style="border:1px solid var(--border);">Download Holdout Errors CSV</button>
-          </div>
-          <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0;" />
-          <h2>Custom Customer Simulator</h2>
-          <form id="customSimForm">
-            <div class="form-grid">
-              <div><label>Recency (Days)</label><input type="number" step="1" min="0" id="simRecency" value="18" /></div>
-              <div><label>Frequency (Orders)</label><input type="number" step="1" min="1" id="simFreq" value="7" /></div>
-              <div><label>Monetary ($)</label><input type="number" step="1" min="1" id="simMon" value="950" /></div>
-              <div><label>Avg Order Value ($)</label><input type="number" step="1" min="1" id="simAOV" value="135" /></div>
-              <div><label>Total Quantity</label><input type="number" step="1" min="1" id="simQty" value="140" /></div>
-              <div><label>Tenure (Days)</label><input type="number" step="1" min="1" id="simTenure" value="280" /></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" id="dashRevChartTitle">Revenue Over Time</h2>
+                  <p class="card-sub" id="dashRevChartSub">Revenue trend across the active dataset</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="dashRevenueChart"></canvas>
+              </div>
             </div>
-            <button type="submit" class="btn btn-primary">Predict Custom CLV</button>
-            <span id="customResult" style="margin-left:0.75rem;font-weight:700;color:var(--navy);"></span>
-          </form>
-        </div>
-      </div>
 
-      <div class="card" id="holdoutTableCard" style="display:none;margin-top:0.5rem;">
-        <h2>Holdout Customers: Prediction vs. Actual 90-Day Revenue &amp; Error</h2>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>CustomerID</th><th>Recency</th><th>Freq</th><th>Monetary</th>
-                <th>Predicted 90d</th><th>Actual 90d</th><th>Error (Pred - Actual)</th>
-              </tr>
-            </thead>
-            <tbody id="holdoutTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Customer Segments</h2>
+                  <p class="card-sub">Distribution across value and retention tiers</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="dashSegmentDonut"></canvas>
+              </div>
+            </div>
+          </div>
 
-    <!-- Section D -->
-    <section id="tab-insights" class="tab-panel">
-      <div class="grid-2">
-        <div class="card">
-          <h2>Random Forest Feature Importance (%)</h2>
-          <canvas id="importanceChart"></canvas>
-        </div>
-        <div class="card">
-          <h2>Feature Importance Ranking &amp; Interpretation</h2>
-          <table>
-            <thead><tr><th>Feature</th><th>Importance (%)</th></tr></thead>
-            <tbody id="importanceTableBody"></tbody>
-          </table>
-          <p id="insightSummary" style="font-size:0.88rem;color:#334155;margin-top:0.85rem;"></p>
-        </div>
-      </div>
-    </section>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Customer Purchase Distribution</h2>
+                  <p class="card-sub">Order frequency histogram across cleaned customers</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="dashPurchaseBar"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Predicted vs Actual Revenue</h2>
+                  <p class="card-sub" id="dashPredActualSub">90-day holdout comparison by spend decile</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="dashPredActualChart"></canvas>
+                <div id="dashPredActualEmpty" class="chart-empty"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Recent Customer Activity</h2>
+                <p class="card-sub">Most recently active customers sorted by Recency (days since last purchase)</p>
+              </div>
+              <button class="btn btn-sm" id="dashViewAllCustomersBtn" type="button">View Full Analytics</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer ID</th>
+                    <th>Last Active (Recency)</th>
+                    <th>Orders</th>
+                    <th>Historical Spend</th>
+                    <th>Avg Order Value</th>
+                    <th>Predicted 90d CLV</th>
+                    <th>Segment</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dashRecentTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 2: CUSTOMER ANALYTICS -->
+        <section id="page-analytics" class="page-panel">
+          <div class="grid-4">
+            <div class="card kpi-card navy">
+              <div class="kpi-label">Mean Recency</div>
+              <div class="kpi-value" id="anMeanRecency">—</div>
+              <div class="kpi-foot">Days since last order</div>
+            </div>
+            <div class="card kpi-card purple">
+              <div class="kpi-label">Mean Frequency</div>
+              <div class="kpi-value" id="anMeanFrequency">—</div>
+              <div class="kpi-foot">Invoices per customer</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">Mean Monetary Value</div>
+              <div class="kpi-value" id="anMeanMonetary">—</div>
+              <div class="kpi-foot" id="anMeanTenure">Mean tenure: —</div>
+            </div>
+            <div class="card kpi-card teal">
+              <div class="kpi-label">Mean Average Order Value</div>
+              <div class="kpi-value" id="anMeanAOV">—</div>
+              <div class="kpi-foot">Monetary / Frequency</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">RFM Composite Score Distribution</h2>
+                  <p class="card-sub">Customers grouped by R+F+M quintile score (3–15)</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="anRfmChart"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Customer Monetary Distribution</h2>
+                  <p class="card-sub">Historical spend distribution across customers</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="anMonetaryChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Recency vs Monetary Behaviour</h2>
+                  <p class="card-sub">Customer spend vs recency colored by segment (sampled up to 350 points)</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="anBehaviourChart"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Segment Revenue &amp; Customer Share</h2>
+                  <p class="card-sub">Share of customers vs share of historical revenue</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="anSegVisChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Customer RFM &amp; Tenure Explorer</h2>
+                <p class="card-sub">Inspect Recency, Frequency, Monetary Value, AOV, and Customer Tenure</p>
+              </div>
+            </div>
+            <div class="table-controls">
+              <div style="display:flex;gap:0.6rem;flex-wrap:wrap;flex:1;min-width:220px;max-width:520px;">
+                <input type="text" id="anSearchInput" placeholder="Search Customer ID..." style="max-width:240px;" />
+                <select id="anSortSelect" style="max-width:220px;">
+                  <option value="Monetary_desc">Sort: Monetary (High → Low)</option>
+                  <option value="Frequency_desc">Sort: Frequency (High → Low)</option>
+                  <option value="Recency_asc">Sort: Recency (Recent First)</option>
+                  <option value="Tenure_desc">Sort: Tenure (Longest First)</option>
+                  <option value="AOV_desc">Sort: AOV (High → Low)</option>
+                </select>
+              </div>
+              <div style="font-size:0.8rem;color:var(--muted);" id="anTableCount">—</div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer ID</th>
+                    <th>Recency (Days)</th>
+                    <th>Frequency</th>
+                    <th>Monetary Value</th>
+                    <th>Average Order Value</th>
+                    <th>Customer Tenure (Days)</th>
+                    <th>RFM Score</th>
+                    <th>Segment</th>
+                  </tr>
+                </thead>
+                <tbody id="anTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span id="anPageInfo">Page 1</span>
+              <div style="display:flex;gap:0.4rem;">
+                <button class="btn btn-sm" id="anPrevBtn" type="button">Previous</button>
+                <button class="btn btn-sm" id="anNextBtn" type="button">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: CLV PREDICTION -->
+        <section id="page-prediction" class="page-panel">
+          <div class="grid-pred">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Customer CLV Prediction Studio</h2>
+                  <p class="card-sub">Upload transactions, pick an existing Customer ID, or adjust RFM features</p>
+                </div>
+                <button class="btn btn-sm" id="predDownloadBtn" type="button">Export Predictions CSV</button>
+              </div>
+
+              <!-- Inline CSV/Excel Upload -->
+              <div id="predDropzone" class="dropzone dropzone-compact">
+                <input type="file" id="predFileInput" accept=".csv,.xlsx" hidden />
+                <div style="font-size:0.84rem;font-weight:600;color:var(--navy);">
+                  Upload Customer Transactions (.csv or .xlsx)
+                </div>
+                <div style="font-size:0.76rem;color:var(--muted);margin-top:0.2rem;">
+                  Drag &amp; drop here or <span style="color:var(--blue);text-decoration:underline;">browse file</span> to score new customers
+                </div>
+                <div id="predUploadStatus" style="font-size:0.78rem;margin-top:0.4rem;color:var(--text-secondary);"></div>
+              </div>
+
+              <!-- Customer Selector -->
+              <div class="form-grid-2" style="margin-bottom:0.85rem;">
+                <div>
+                  <label for="predCustomerSearch">Filter Customer ID</label>
+                  <input type="text" id="predCustomerSearch" placeholder="Type Customer ID..." />
+                </div>
+                <div>
+                  <label for="predCustomerSelect">Select Existing Customer ID</label>
+                  <select id="predCustomerSelect"></select>
+                </div>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:0.4rem;">
+                <span style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;">
+                  Calculated Customer Features
+                </span>
+                <button type="button" class="btn btn-sm" id="predResetFeaturesBtn">Reset to Customer Values</button>
+              </div>
+
+              <form id="predForm" style="margin-top:0.55rem;">
+                <div class="form-grid-3">
+                  <div>
+                    <label for="featRecency">Recency (Days)</label>
+                    <input type="number" id="featRecency" min="0" step="1" required />
+                  </div>
+                  <div>
+                    <label for="featFrequency">Frequency (Orders)</label>
+                    <input type="number" id="featFrequency" min="1" step="1" required />
+                  </div>
+                  <div>
+                    <label for="featMonetary">Monetary Value ($)</label>
+                    <input type="number" id="featMonetary" min="0" step="0.01" required />
+                  </div>
+                  <div>
+                    <label for="featAOV">Average Order Value ($)</label>
+                    <input type="number" id="featAOV" min="0" step="0.01" required />
+                  </div>
+                  <div>
+                    <label for="featQty">Total Quantity</label>
+                    <input type="number" id="featQty" min="1" step="1" required />
+                  </div>
+                  <div>
+                    <label for="featTenure">Customer Tenure (Days)</label>
+                    <input type="number" id="featTenure" min="1" step="1" required />
+                  </div>
+                </div>
+
+                <div style="margin-top:1rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                  <button type="submit" class="btn btn-primary" id="predictClvBtn">
+                    <span id="predictBtnSpinner" class="spinner" style="display:none;"></span>
+                    <span id="predictBtnLabel">Predict CLV</span>
+                  </button>
+                  <span id="predBackendHint" style="font-size:0.78rem;color:var(--muted);">
+                    Queries live Random Forest API (<code>/api/predict-custom</code>)
+                  </span>
+                </div>
+              </form>
+            </div>
+
+            <!-- Prediction Result Card -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Prediction Result</h2>
+                  <p class="card-sub" id="predResultCustomerLabel">Select a customer and click Predict CLV</p>
+                </div>
+                <span id="predSegmentBadge" class="badge badge-high">—</span>
+              </div>
+
+              <div class="pred-highlight">
+                <div class="label">Random Forest Predicted 90-Day Revenue</div>
+                <div class="val" id="predRfValue">Click Predict CLV</div>
+                <div style="font-size:0.78rem;color:#CBD5E1;" id="predRfStatus">
+                  Ready to query 200-tree Random Forest Regressor
+                </div>
+              </div>
+
+              <div class="prob-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                  <span style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#5B21B6;">
+                    Probability-Based 90-Day CLV (Separate Estimate)
+                  </span>
+                  <span id="predPAlivePill" class="badge badge-loyal">P(Alive): —</span>
+                </div>
+                <div style="font-size:1.45rem;font-weight:700;color:#4C1D95;margin:0.25rem 0;" id="predProbValue">—</div>
+                <div style="font-size:0.78rem;color:#5B21B6;" id="predProbBreakdown">
+                  Expected 90d Orders &times; Bayesian-Shrunk AOV &times; Discount Factor
+                </div>
+              </div>
+
+              <div class="feature-chips">
+                <div class="feature-chip">
+                  <span>Historical Spending</span>
+                  <strong id="predHistSpend">—</strong>
+                </div>
+                <div class="feature-chip">
+                  <span>Customer Segment</span>
+                  <strong id="predSegmentText">—</strong>
+                </div>
+                <div class="feature-chip">
+                  <span>Model Spread (RF &minus; Prob)</span>
+                  <strong id="predSpreadText">—</strong>
+                </div>
+              </div>
+
+              <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:0.85rem 1rem;">
+                <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--navy);margin-bottom:0.25rem;">
+                  Business Recommendation
+                </div>
+                <p id="predRecommendation" style="margin:0;font-size:0.84rem;color:var(--text-secondary);">
+                  Select a customer or click Predict CLV to view retention and monetization actions.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: PROBABILITY ANALYSIS -->
+        <section id="page-probability" class="page-panel">
+          <div class="alert-banner info visible" style="margin-bottom:1.1rem;">
+            <span>
+              <strong>Analytical Probability Methodology:</strong> Computes retention probability <code>P(Alive)</code>,
+              expected 90-day purchase frequency, Empirical Bayesian shrunk AOV, and discounted Probability CLV directly
+              from each customer's observed Recency, Frequency, Monetary Value, and Tenure, then compares against the
+              backend Random Forest predictions.
+            </span>
+          </div>
+
+          <div class="grid-4">
+            <div class="card kpi-card navy">
+              <div class="kpi-label">Expected Purchase Frequency</div>
+              <div class="kpi-value" id="probMeanFreq">—</div>
+              <div class="kpi-foot" id="probMeanPAlive">Mean P(Alive): —</div>
+            </div>
+            <div class="card kpi-card purple">
+              <div class="kpi-label">Bayesian Average Order Value</div>
+              <div class="kpi-value" id="probMeanAOV">—</div>
+              <div class="kpi-foot" id="probObservedAOV">Observed Mean AOV: —</div>
+            </div>
+            <div class="card kpi-card teal">
+              <div class="kpi-label">Expected Future Revenue (90d)</div>
+              <div class="kpi-value" id="probMeanFutureRev">—</div>
+              <div class="kpi-foot">Undiscounted 90-day expectation</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">Probability-Based CLV (90d)</div>
+              <div class="kpi-value" id="probMeanCLV">—</div>
+              <div class="kpi-foot" id="probVsRfDelta">RF Mean CLV: —</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Probability CLV vs Random Forest CLV</h2>
+                  <p class="card-sub">Customer-level agreement between probabilistic and ML forecasts</p>
+                </div>
+              </div>
+              <div class="chart-wrap tall">
+                <canvas id="probCompareScatter"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Segment Average: Probability vs Random Forest</h2>
+                  <p class="card-sub">Side-by-side 90-day forecast comparison across customer segments</p>
+                </div>
+              </div>
+              <div class="chart-wrap tall">
+                <canvas id="probCompareBar"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Customer Probability Estimates vs Random Forest Predictions</h2>
+                <p class="card-sub">Individual 90-day probabilistic expectations and ML comparison</p>
+              </div>
+            </div>
+            <div class="table-controls">
+              <input type="text" id="probSearchInput" placeholder="Search Customer ID..." style="max-width:250px;" />
+              <span style="font-size:0.8rem;color:var(--muted);" id="probTableCount">—</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer ID</th>
+                    <th>P(Alive)</th>
+                    <th>Expected 90d Orders</th>
+                    <th>Expected AOV</th>
+                    <th>Expected Future Revenue</th>
+                    <th>Probability CLV</th>
+                    <th>Random Forest CLV</th>
+                    <th>Difference (RF &minus; Prob)</th>
+                  </tr>
+                </thead>
+                <tbody id="probTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span id="probPageInfo">Page 1</span>
+              <div style="display:flex;gap:0.4rem;">
+                <button class="btn btn-sm" id="probPrevBtn" type="button">Previous</button>
+                <button class="btn btn-sm" id="probNextBtn" type="button">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 5: MODEL PERFORMANCE -->
+        <section id="page-performance" class="page-panel">
+          <div class="grid-4">
+            <div class="card kpi-card navy">
+              <div class="kpi-label">Model Architecture</div>
+              <div class="kpi-value" style="font-size:1.15rem;" id="perfModelName">Random Forest Regressor</div>
+              <div class="kpi-foot" id="perfModelParams">—</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">MAE (Mean Absolute Error)</div>
+              <div class="kpi-value" id="perfMAE">—</div>
+              <div class="kpi-foot" id="perfSplitNote">90-day temporal holdout</div>
+            </div>
+            <div class="card kpi-card purple">
+              <div class="kpi-label">RMSE (Root Mean Squared Error)</div>
+              <div class="kpi-value" id="perfRMSE">—</div>
+              <div class="kpi-foot" id="perfCutoffNote">Cutoff date: —</div>
+            </div>
+            <div class="card kpi-card teal">
+              <div class="kpi-label">R&sup2; Score</div>
+              <div class="kpi-value" id="perfR2">—</div>
+              <div class="kpi-foot">Explained variance on holdout</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Actual vs Predicted 90-Day Revenue</h2>
+                  <p class="card-sub">Holdout test predictions plotted against actual future spend (y = x ideal)</p>
+                </div>
+              </div>
+              <div class="chart-wrap tall">
+                <canvas id="perfScatterChart"></canvas>
+                <div id="perfScatterEmpty" class="chart-empty"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Prediction Error Distribution</h2>
+                  <p class="card-sub">Histogram of holdout residuals (Predicted &minus; Actual)</p>
+                </div>
+              </div>
+              <div class="chart-wrap tall">
+                <canvas id="perfErrorChart"></canvas>
+                <div id="perfErrorEmpty" class="chart-empty"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Random Forest Feature Importance</h2>
+                  <p class="card-sub">Relative predictive weight of RFM behavioral features</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="perfImportanceChart"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Model Evaluation Summary</h2>
+                  <p class="card-sub">Temporal validation methodology &amp; live backend results</p>
+                </div>
+                <button class="btn btn-sm" id="perfDownloadHoldoutBtn" type="button" style="display:none;">Download Holdout CSV</button>
+              </div>
+              <div id="perfSummaryBody" style="font-size:0.86rem;color:var(--text-secondary);line-height:1.65;"></div>
+              <div class="table-wrap" style="margin-top:0.9rem;">
+                <table>
+                  <thead>
+                    <tr><th>Feature</th><th>Importance (%)</th></tr>
+                  </thead>
+                  <tbody id="perfImportanceTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="perfHoldoutCard" style="display:none;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Holdout Customer Evaluation Records</h2>
+                <p class="card-sub">Chronological holdout comparison (top 100 by actual 90-day spend)</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer ID</th>
+                    <th>Recency</th>
+                    <th>Frequency</th>
+                    <th>Historical Monetary</th>
+                    <th>Predicted 90d</th>
+                    <th>Actual 90d</th>
+                    <th>Error (Pred &minus; Actual)</th>
+                  </tr>
+                </thead>
+                <tbody id="perfHoldoutTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 6: CUSTOMER SEGMENTATION -->
+        <section id="page-segmentation" class="page-panel">
+          <div class="grid-4" id="segSummaryCards"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Customers &amp; Revenue by Segment</h2>
+                  <p class="card-sub">Percentage of customer base vs share of historical revenue</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="segShareChart"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Average Historical Spend vs Predicted 90d CLV</h2>
+                  <p class="card-sub">Mean customer economics per behavioral segment</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="segValueChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-4" id="segPlaybookCards"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Segmented Customer Directory</h2>
+                <p class="card-sub">Filter customers across High-Value, Loyal, Potential Loyal, and At-Risk tiers</p>
+              </div>
+            </div>
+            <div class="table-controls">
+              <div class="filter-pills" id="segFilterPills">
+                <button class="filter-pill active" data-segment="ALL" type="button">All Segments</button>
+                <button class="filter-pill" data-segment="High-Value Customers" type="button">High-Value</button>
+                <button class="filter-pill" data-segment="Loyal Customers" type="button">Loyal</button>
+                <button class="filter-pill" data-segment="Potential Loyal Customers" type="button">Potential Loyal</button>
+                <button class="filter-pill" data-segment="At-Risk Customers" type="button">At-Risk</button>
+              </div>
+              <input type="text" id="segSearchInput" placeholder="Search Customer ID..." style="max-width:240px;" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer ID</th>
+                    <th>Segment</th>
+                    <th>Recency (Days)</th>
+                    <th>Frequency</th>
+                    <th>Monetary Value</th>
+                    <th>Predicted 90d CLV</th>
+                    <th>P(Alive)</th>
+                  </tr>
+                </thead>
+                <tbody id="segTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span id="segPageInfo">Page 1</span>
+              <div style="display:flex;gap:0.4rem;">
+                <button class="btn btn-sm" id="segPrevBtn" type="button">Previous</button>
+                <button class="btn btn-sm" id="segNextBtn" type="button">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 7: DATASET UPLOAD -->
+        <section id="page-upload" class="page-panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Upload Retail Transaction Dataset</h2>
+                  <p class="card-sub">Supports CSV (.csv) and Excel (.xlsx) transaction logs</p>
+                </div>
+              </div>
+
+              <div id="uploadDropzone" class="dropzone">
+                <input type="file" id="uploadFileInput" accept=".csv,.xlsx" hidden />
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" stroke-width="1.8" style="margin-bottom:0.5rem;">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <div style="font-size:0.95rem;font-weight:700;color:var(--navy-dark);">
+                  Drag &amp; drop your dataset here
+                </div>
+                <div style="font-size:0.82rem;color:var(--muted);margin-top:0.25rem;">
+                  or click to choose a <code>.csv</code> or <code>.xlsx</code> file
+                </div>
+                <div style="margin-top:0.9rem;">
+                  <button type="button" class="btn btn-primary btn-sm" id="uploadBrowseBtn">Choose File</button>
+                </div>
+                <div style="font-size:0.75rem;color:var(--muted);margin-top:0.8rem;">
+                  Required fields: <code>CustomerID</code>, <code>InvoiceNo</code>, <code>InvoiceDate</code>, <code>Quantity</code>, <code>UnitPrice</code>
+                </div>
+              </div>
+
+              <div id="uploadProgressBox" style="display:none;margin-top:1rem;padding:0.85rem 1rem;border-radius:10px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;font-size:0.84rem;align-items:center;gap:0.6rem;">
+                <span class="spinner dark"></span>
+                <span id="uploadProgressText">Processing dataset...</span>
+              </div>
+
+              <div id="uploadErrorBox" style="display:none;margin-top:1rem;padding:0.85rem 1rem;border-radius:10px;background:var(--danger-bg);border:1px solid #FECACA;color:#991B1B;font-size:0.84rem;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Dataset Validation &amp; Summary</h2>
+                  <p class="card-sub">Active dataset ingestion status and cleaning audit</p>
+                </div>
+                <span id="upValidationBadge" class="badge badge-ok">Validated</span>
+              </div>
+
+              <div class="grid-2" style="margin-bottom:0.9rem;gap:0.75rem;">
+                <div class="feature-chip">
+                  <span>Uploaded Filename</span>
+                  <strong id="upFilename">—</strong>
+                </div>
+                <div class="feature-chip">
+                  <span>Data Validation Status</span>
+                  <strong id="upStatusText">—</strong>
+                </div>
+                <div class="feature-chip">
+                  <span>Number of Records</span>
+                  <strong id="upRecordCount">—</strong>
+                </div>
+                <div class="feature-chip">
+                  <span>Number of Customers</span>
+                  <strong id="upCustomerCount">—</strong>
+                </div>
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Preprocessing Audit Step</th><th>Count</th></tr>
+                  </thead>
+                  <tbody id="upAuditBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Column Preview &amp; Sample Records</h2>
+                <p class="card-sub" id="upPreviewSub">Detected schema columns and first 5 rows from uploaded file</p>
+              </div>
+            </div>
+            <div id="upColumnBadges" style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.85rem;"></div>
+            <div class="table-wrap">
+              <table>
+                <thead id="upPreviewHead"></thead>
+                <tbody id="upPreviewBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
   <script>
     let currentData = {{ initial_data | tojson }};
+    let enrichedCustomers = [];
+    let segmentSummary = {};
+    let monthlyRevenueSeries = null;
+    let uploadPreviewState = null;
+
     const charts = {};
+    const PAGE_SIZE = 25;
+    let anPage = 1;
+    let probPage = 1;
+    let segPage = 1;
+    let activeSegFilter = 'ALL';
+
+    const PAGE_META = {
+      dashboard: ['Dashboard', 'Executive customer lifetime value & revenue intelligence'],
+      analytics: ['Customer Analytics', 'RFM behavioral metrics, distributions & customer explorer'],
+      prediction: ['CLV Prediction', 'Live Random Forest inference & probability CLV forecasting'],
+      probability: ['Probability Analysis', 'Expected frequency, Bayesian AOV & ML comparison'],
+      performance: ['Model Performance', 'Holdout accuracy metrics, residuals & feature importance'],
+      segmentation: ['Customer Segmentation', 'High-Value, Loyal, Potential Loyal & At-Risk cohorts'],
+      upload: ['Dataset Upload', 'Ingest CSV or Excel transaction logs with schema validation']
+    };
+
+    const SEGMENT_ORDER = [
+      'High-Value Customers',
+      'Loyal Customers',
+      'Potential Loyal Customers',
+      'At-Risk Customers'
+    ];
+
+    const SEGMENT_COLORS = {
+      'High-Value Customers': '#1E3A8A',
+      'Loyal Customers': '#6D28D9',
+      'Potential Loyal Customers': '#0D9488',
+      'At-Risk Customers': '#DC2626'
+    };
+
+    const SEGMENT_BADGES = {
+      'High-Value Customers': 'badge-high',
+      'Loyal Customers': 'badge-loyal',
+      'Potential Loyal Customers': 'badge-potential',
+      'At-Risk Customers': 'badge-risk'
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     function fmtCurrency(val) {
-      return '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const n = Number(val);
+      if (!Number.isFinite(n)) return '—';
+      return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtNum(val, decimals = 0) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return '—';
+      return n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function quantile(sortedArr, q) {
+      if (!sortedArr.length) return 0;
+      const pos = (sortedArr.length - 1) * q;
+      const base = Math.floor(pos);
+      const rest = pos - base;
+      if (sortedArr[base + 1] !== undefined) {
+        return sortedArr[base] + rest * (sortedArr[base + 1] - sortedArr[base]);
+      }
+      return sortedArr[base];
+    }
+
+    function scoreQuintile(val, thresholds, reverse = false) {
+      let score = 1;
+      for (let i = 0; i < thresholds.length; i++) {
+        if (val >= thresholds[i]) score = i + 2;
+      }
+      return reverse ? (6 - score) : score;
+    }
+
+    function showAlert(msg, type = 'info') {
+      const el = document.getElementById('globalAlert');
+      document.getElementById('globalAlertText').textContent = msg;
+      el.className = 'alert-banner visible ' + type;
+    }
+
+    function hideAlert() {
+      document.getElementById('globalAlert').className = 'alert-banner';
     }
 
     function destroyChart(key) {
@@ -457,173 +1680,1213 @@
       }
     }
 
-    function showStatus(msg, type) {
-      const el = document.getElementById('statusBanner');
-      el.textContent = msg;
-      el.className = 'status-banner ' + type;
+    /* Empirical Bayesian Probability Model (matching probability_models.py fallback equations) */
+    function computeProbabilityMetrics(cust, cohortAov) {
+      const tenure = Math.max(Number(cust.Tenure) || 1, 1);
+      const recency = Math.max(Number(cust.Recency) || 0, 0);
+      const freq = Math.max(Number(cust.Frequency) || 1, 1);
+      const aov = Math.max(Number(cust.AverageOrderValue) || 0, 0);
+
+      const pAliveRaw = Math.exp(-recency / Math.max(tenure * 0.5, 30.0));
+      const pAlive = Math.min(0.99, Math.max(0.05, pAliveRaw));
+      const dailyRate = freq / Math.max(tenure, 30.0);
+      const expOrders90 = Math.max(0, dailyRate * 90.0 * pAlive);
+
+      const priorWeight = 2.0;
+      const expAov = Math.max(0, (freq * aov + priorWeight * cohortAov) / (freq + priorWeight));
+      const expFutureRev = expOrders90 * expAov;
+      const discountFactor = Math.pow(1.0 / 1.008, 3.0 / 2.0);
+      const probClv90 = expFutureRev * discountFactor;
+
+      return {
+        pAlive: Math.round(pAlive * 10000) / 10000,
+        expOrders90: Math.round(expOrders90 * 100) / 100,
+        expAov: Math.round(expAov * 100) / 100,
+        expFutureRev: Math.round(expFutureRev * 100) / 100,
+        probClv90: Math.round(probClv90 * 100) / 100
+      };
     }
 
+    function getSegmentRecommendation(segment, cust, prob) {
+      if (segment === 'High-Value Customers') {
+        return `VIP retention priority (P(Alive) ${(prob.pAlive * 100).toFixed(0)}%): enroll in loyalty tier perks, early product access, and high-margin bundle upsells to protect ${fmtCurrency(cust.PredictedFutureCLV)} projected 90-day revenue.`;
+      }
+      if (segment === 'Loyal Customers') {
+        return `Steady repeat buyer (${cust.Frequency} orders, AOV ${fmtCurrency(cust.AverageOrderValue)}): introduce tiered cart-value incentives and personalized cross-sell recommendations to elevate AOV toward top-quartile spend.`;
+      }
+      if (segment === 'Potential Loyal Customers') {
+        return `Growth-stage account (Tenure ${cust.Tenure}d): trigger automated 2nd/3rd purchase onboarding sequences and time-limited repeat-order vouchers within the next 14 days to build habit frequency.`;
+      }
+      return `Churn risk detected (${cust.Recency} days since last purchase, P(Alive) ${(prob.pAlive * 100).toFixed(0)}%): launch an immediate win-back campaign with targeted replenishment reminders or personalized reactivation offers.`;
+    }
+
+    function enrichCustomerDataset(customers) {
+      if (!customers || !customers.length) {
+        enrichedCustomers = [];
+        segmentSummary = {};
+        return;
+      }
+
+      const cohortAov = customers.reduce((acc, c) => acc + (Number(c.AverageOrderValue) || 0), 0) / customers.length;
+      const clvSorted = customers.map(c => Number(c.PredictedFutureCLV) || 0).sort((a, b) => a - b);
+      const recSorted = customers.map(c => Number(c.Recency) || 0).sort((a, b) => a - b);
+      const freqSorted = customers.map(c => Number(c.Frequency) || 0).sort((a, b) => a - b);
+      const monSorted = customers.map(c => Number(c.Monetary) || 0).sort((a, b) => a - b);
+
+      const clvQ75 = quantile(clvSorted, 0.75);
+      const clvQ50 = quantile(clvSorted, 0.50);
+      const recQ75 = quantile(recSorted, 0.75);
+      const recQ50 = quantile(recSorted, 0.50);
+      const freqQ50 = quantile(freqSorted, 0.50);
+      const freqQ75 = quantile(freqSorted, 0.75);
+
+      const rThresh = [0.2, 0.4, 0.6, 0.8].map(q => quantile(recSorted, q));
+      const fThresh = [0.2, 0.4, 0.6, 0.8].map(q => quantile(freqSorted, q));
+      const mThresh = [0.2, 0.4, 0.6, 0.8].map(q => quantile(monSorted, q));
+
+      enrichedCustomers = customers.map(c => {
+        const prob = computeProbabilityMetrics(c, cohortAov);
+        const rScore = scoreQuintile(Number(c.Recency) || 0, rThresh, true);
+        const fScore = scoreQuintile(Number(c.Frequency) || 0, fThresh, false);
+        const mScore = scoreQuintile(Number(c.Monetary) || 0, mThresh, false);
+        const rfmScore = rScore + fScore + mScore;
+
+        let segment = 'Potential Loyal Customers';
+        if (prob.pAlive < 0.45 || (c.Recency > recQ75 && prob.pAlive < 0.65)) {
+          segment = 'At-Risk Customers';
+        } else if (c.PredictedFutureCLV >= clvQ75 || (c.PredictedFutureCLV >= clvQ50 && c.Frequency >= freqQ75)) {
+          segment = 'High-Value Customers';
+        } else if (c.Frequency >= freqQ50 || (c.PredictedFutureCLV >= clvQ50 && c.Recency <= recQ50)) {
+          segment = 'Loyal Customers';
+        }
+
+        return {
+          ...c,
+          ...prob,
+          rfmScore,
+          segment
+        };
+      });
+
+      const totalCust = enrichedCustomers.length;
+      const totalHistRev = enrichedCustomers.reduce((s, c) => s + (Number(c.Monetary) || 0), 0);
+      segmentSummary = {};
+      for (const seg of SEGMENT_ORDER) {
+        const list = enrichedCustomers.filter(c => c.segment === seg);
+        const histRev = list.reduce((s, c) => s + (Number(c.Monetary) || 0), 0);
+        const predRev = list.reduce((s, c) => s + (Number(c.PredictedFutureCLV) || 0), 0);
+        segmentSummary[seg] = {
+          segment: seg,
+          count: list.length,
+          pct: totalCust ? (list.length / totalCust) * 100 : 0,
+          histRev,
+          histRevPct: totalHistRev ? (histRev / totalHistRev) * 100 : 0,
+          avgHistRev: list.length ? histRev / list.length : 0,
+          avgPredClv: list.length ? predRev / list.length : 0,
+          avgProbClv: list.length ? list.reduce((s, c) => s + c.probClv90, 0) / list.length : 0,
+          avgFreq: list.length ? list.reduce((s, c) => s + (Number(c.Frequency) || 0), 0) / list.length : 0,
+          avgRecency: list.length ? list.reduce((s, c) => s + (Number(c.Recency) || 0), 0) / list.length : 0
+        };
+      }
+    }
+
+    function navigateTo(pageKey) {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.page === pageKey);
+      });
+      document.querySelectorAll('.page-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === 'page-' + pageKey);
+      });
+      const [title, sub] = PAGE_META[pageKey] || ['Dashboard', ''];
+      document.getElementById('topbarTitle').textContent = title;
+      document.getElementById('topbarSubtitle').textContent = sub;
+
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebarBackdrop').classList.remove('open');
+
+      setTimeout(() => {
+        Object.values(charts).forEach(ch => ch && ch.resize && ch.resize());
+      }, 30);
+    }
+
+    /* Navigation Wiring */
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => navigateTo(btn.dataset.page));
+    });
+    document.getElementById('quickUploadNavBtn').addEventListener('click', () => navigateTo('upload'));
+    document.getElementById('dashViewAllCustomersBtn').addEventListener('click', () => navigateTo('analytics'));
+    document.getElementById('globalAlertClose').addEventListener('click', hideAlert);
+
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.add('open');
+      document.getElementById('sidebarBackdrop').classList.add('open');
+    });
+    document.getElementById('sidebarBackdrop').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebarBackdrop').classList.remove('open');
+    });
+
+    /* Health Check */
+    async function checkBackendHealth() {
+      const dot = document.getElementById('healthDot');
+      const txt = document.getElementById('healthText');
+      try {
+        const res = await fetch('/api/health');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        dot.className = 'pill-dot online';
+        txt.textContent = `${data.model_type || 'RF'} (${data.trees || 200} trees)`;
+      } catch {
+        dot.className = 'pill-dot offline';
+        txt.textContent = 'Model API Unavailable';
+      }
+    }
+
+    /* Render Everything */
     function renderAll(data) {
       currentData = data;
-      const ov = data.overview;
-      document.getElementById('ovDataset').textContent = data.dataset_name;
-      document.getElementById('ovDateRange').textContent = `${ov.date_min} to ${ov.date_max}`;
-      document.getElementById('ovCustomers').textContent = ov.total_customers.toLocaleString();
-      document.getElementById('ovTransactions').textContent = ov.total_transactions.toLocaleString();
-      document.getElementById('ovRevenue').textContent = fmtCurrency(ov.total_revenue);
+      enrichCustomerDataset(data.customers || []);
 
-      const auditRows = [
-        ['Raw Rows Loaded', ov.raw_rows.toLocaleString()],
-        ['Valid Cleaned Rows', ov.cleaned_rows.toLocaleString()],
-        ['Missing CustomerID Removed', ov.missing_customer_removed.toLocaleString()],
-        ['Cancelled Invoices Removed', ov.cancelled_removed.toLocaleString()],
-        ['Zero/Negative Quantity Removed', ov.non_positive_qty_removed.toLocaleString()],
-        ['Zero/Negative UnitPrice Removed', ov.non_positive_price_removed.toLocaleString()],
-        ['Invalid Dates Removed', ov.invalid_dates_removed.toLocaleString()],
-      ];
-      document.getElementById('auditTableBody').innerHTML = auditRows
-        .map(([k, v]) => `<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`).join('');
+      const ov = data.overview || {};
+      document.getElementById('datasetPill').textContent = `Dataset: ${data.dataset_name || 'Unknown'}`;
 
-      const an = data.analytics;
-      document.getElementById('anRecency').textContent = `${an.mean_recency} d`;
-      document.getElementById('anFrequency').textContent = an.mean_frequency;
-      document.getElementById('anMonetary').textContent = fmtCurrency(an.mean_monetary);
-      document.getElementById('anAOV').textContent = fmtCurrency(an.mean_aov);
+      renderDashboardPage(data);
+      renderAnalyticsPage(data);
+      renderPredictionCustomerList();
+      renderProbabilityPage(data);
+      renderPerformancePage(data);
+      renderSegmentationPage();
+      renderUploadSummary(data);
+    }
 
-      document.getElementById('top10TableBody').innerHTML = an.top_10_customers
-        .map(c => `<tr><td>${c.CustomerID}</td><td>${fmtCurrency(c.Monetary)}</td><td>${c.Frequency}</td><td>${c.Recency}d</td><td><strong>${fmtCurrency(c.PredictedFutureCLV)}</strong></td></tr>`)
-        .join('');
+    /* PAGE 1: DASHBOARD */
+    function renderDashboardPage(data) {
+      const ov = data.overview || {};
+      const nCust = enrichedCustomers.length;
+      const meanClv = nCust ? enrichedCustomers.reduce((s, c) => s + (Number(c.PredictedFutureCLV) || 0), 0) / nCust : 0;
+      const hv = segmentSummary['High-Value Customers'] || { count: 0, pct: 0 };
 
-      destroyChart('top10');
-      charts.top10 = new Chart(document.getElementById('topCustomersChart'), {
-        type: 'bar',
+      document.getElementById('dashTotalCustomers').textContent = fmtNum(ov.total_customers ?? nCust);
+      document.getElementById('dashDateRange').textContent = ov.date_min && ov.date_max ? `${ov.date_min} to ${ov.date_max}` : 'Active dataset';
+      document.getElementById('dashTotalRevenue').textContent = fmtCurrency(ov.total_revenue);
+      document.getElementById('dashTotalTxns').textContent = `${fmtNum(ov.total_transactions)} cleaned invoices`;
+      document.getElementById('dashAvgCLV').textContent = fmtCurrency(meanClv);
+      document.getElementById('dashAvgCLVSub').textContent = `Mean historical spend: ${fmtCurrency(data.analytics?.mean_monetary)}`;
+      document.getElementById('dashHighValueCount').textContent = fmtNum(hv.count);
+      document.getElementById('dashHighValueShare').textContent = `${hv.pct.toFixed(1)}% of customer base`;
+
+      // Chart 1: Revenue Over Time (monthly from uploaded CSV/XLSX, or recency cohort spend from backend summary)
+      destroyChart('dashRev');
+      let revLabels = [];
+      let revValues = [];
+      let revSeriesLabel = 'Revenue ($)';
+      if (monthlyRevenueSeries && monthlyRevenueSeries.length) {
+        document.getElementById('dashRevChartTitle').textContent = 'Revenue Over Time (Monthly)';
+        document.getElementById('dashRevChartSub').textContent = 'Aggregated monthly transaction revenue from uploaded file';
+        revLabels = monthlyRevenueSeries.map(m => m.month);
+        revValues = monthlyRevenueSeries.map(m => Math.round(m.revenue * 100) / 100);
+        revSeriesLabel = 'Monthly Revenue ($)';
+      } else {
+        document.getElementById('dashRevChartTitle').textContent = 'Revenue by Customer Tenure Cohort';
+        document.getElementById('dashRevChartSub').textContent = 'Actual customer spend by tenure window (upload CSV/XLSX for monthly invoice timeline)';
+        const buckets = [
+          { label: '0–60d', min: 0, max: 60, sum: 0 },
+          { label: '61–120d', min: 61, max: 120, sum: 0 },
+          { label: '121–180d', min: 121, max: 180, sum: 0 },
+          { label: '181–240d', min: 181, max: 240, sum: 0 },
+          { label: '241–300d', min: 241, max: 300, sum: 0 },
+          { label: '301d+', min: 301, max: Infinity, sum: 0 }
+        ];
+        for (const c of enrichedCustomers) {
+          const t = Number(c.Tenure) || 0;
+          const b = buckets.find(bk => t >= bk.min && t <= bk.max) || buckets[buckets.length - 1];
+          b.sum += Number(c.Monetary) || 0;
+        }
+        revLabels = buckets.map(b => b.label);
+        revValues = buckets.map(b => Math.round(b.sum * 100) / 100);
+        revSeriesLabel = 'Cohort Revenue ($)';
+      }
+
+      charts.dashRev = new Chart(document.getElementById('dashRevenueChart'), {
+        type: 'line',
         data: {
-          labels: an.top_10_customers.map(c => c.CustomerID),
-          datasets: [{ label: 'Historical Spend ($)', data: an.top_10_customers.map(c => c.Monetary), backgroundColor: '#1E3A8A' }]
+          labels: revLabels,
+          datasets: [{
+            label: revSeriesLabel,
+            data: revValues,
+            borderColor: '#2563EB',
+            backgroundColor: 'rgba(37, 99, 235, 0.10)',
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.25,
+            pointRadius: 3
+          }]
         },
-        options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+            x: { grid: { display: false } }
+          }
+        }
       });
 
-      destroyChart('freq');
-      charts.freq = new Chart(document.getElementById('freqChart'), {
-        type: 'bar',
+      // Chart 2: Customer Segments Donut
+      destroyChart('dashSeg');
+      charts.dashSeg = new Chart(document.getElementById('dashSegmentDonut'), {
+        type: 'doughnut',
         data: {
-          labels: an.frequency_hist.labels,
-          datasets: [{ label: 'Customers', data: an.frequency_hist.counts, backgroundColor: '#1E3A8A' }]
+          labels: SEGMENT_ORDER,
+          datasets: [{
+            data: SEGMENT_ORDER.map(s => (segmentSummary[s] ? segmentSummary[s].count : 0)),
+            backgroundColor: SEGMENT_ORDER.map(s => SEGMENT_COLORS[s]),
+            borderWidth: 2,
+            borderColor: '#FFFFFF'
+          }]
         },
-        options: { plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, padding: 14, font: { size: 11 } } }
+          }
+        }
       });
 
-      destroyChart('mon');
-      charts.mon = new Chart(document.getElementById('monChart'), {
+      // Chart 3: Customer Purchase Distribution
+      destroyChart('dashFreq');
+      const freqHist = data.analytics?.frequency_hist || { labels: [], counts: [] };
+      charts.dashFreq = new Chart(document.getElementById('dashPurchaseBar'), {
         type: 'bar',
         data: {
-          labels: an.monetary_hist.labels,
-          datasets: [{ label: 'Customers', data: an.monetary_hist.counts, backgroundColor: '#6D28D9' }]
+          labels: freqHist.labels,
+          datasets: [{
+            label: 'Customers',
+            data: freqHist.counts,
+            backgroundColor: '#6D28D9',
+            borderRadius: 5
+          }]
         },
-        options: { plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+            x: { grid: { display: false }, title: { display: true, text: 'Order Frequency Bin' } }
+          }
+        }
       });
 
-      const ev = data.evaluation;
-      if (ev.available) {
-        document.getElementById('evMAE').textContent = fmtCurrency(ev.mae);
-        document.getElementById('evRMSE').textContent = fmtCurrency(ev.rmse);
-        document.getElementById('evR2').textContent = ev.r2.toFixed(4);
-        document.getElementById('evSplitInfo').textContent = `${ev.test_samples} test / ${ev.train_samples} train customers`;
-        document.getElementById('evCutoff').textContent = `Cutoff: ${ev.cutoff_date}`;
+      // Chart 4: Predicted vs Actual Revenue (holdout comparison)
+      destroyChart('dashPredActual');
+      const ev = data.evaluation || {};
+      const emptyEl = document.getElementById('dashPredActualEmpty');
+      if (ev.available && ev.scatter && ev.scatter.length) {
+        emptyEl.classList.remove('visible');
+        document.getElementById('dashPredActualSub').textContent =
+          `Mean 90-day holdout revenue by actual spend quintile (Cutoff: ${ev.cutoff_date || 'N/A'})`;
 
-        const maxVal = Math.max(10, ...ev.scatter.map(p => Math.max(p.x, p.y)));
-        destroyChart('scatter');
-        charts.scatter = new Chart(document.getElementById('scatterChart'), {
-          type: 'scatter',
+        const sortedPts = [...ev.scatter].sort((a, b) => a.x - b.x);
+        const groups = 5;
+        const labels = [];
+        const actualAvgs = [];
+        const predAvgs = [];
+        for (let g = 0; g < groups; g++) {
+          const start = Math.floor((g * sortedPts.length) / groups);
+          const end = Math.floor(((g + 1) * sortedPts.length) / groups);
+          const slice = sortedPts.slice(start, Math.max(start + 1, end));
+          labels.push(`Quintile ${g + 1}`);
+          actualAvgs.push(Math.round((slice.reduce((s, p) => s + p.x, 0) / slice.length) * 100) / 100);
+          predAvgs.push(Math.round((slice.reduce((s, p) => s + p.y, 0) / slice.length) * 100) / 100);
+        }
+
+        charts.dashPredActual = new Chart(document.getElementById('dashPredActualChart'), {
+          type: 'bar',
           data: {
+            labels,
             datasets: [
-              { label: 'Test Customers', data: ev.scatter, backgroundColor: 'rgba(30, 58, 138, 0.72)' },
-              { label: 'Ideal Fit (y = x)', type: 'line', data: [{ x: 0, y: 0 }, { x: maxVal, y: maxVal }], borderColor: '#DC2626', borderDash: [6, 4], pointRadius: 0 }
+              { label: 'Actual 90d Revenue ($)', data: actualAvgs, backgroundColor: '#1E3A8A', borderRadius: 4 },
+              { label: 'Predicted 90d Revenue ($)', data: predAvgs, backgroundColor: '#7C3AED', borderRadius: 4 }
             ]
           },
           options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } },
             scales: {
-              x: { title: { display: true, text: 'Actual FutureCLV ($)' } },
-              y: { title: { display: true, text: 'Predicted FutureCLV ($)' } }
+              y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+              x: { grid: { display: false } }
             }
           }
         });
       } else {
-        document.getElementById('evMAE').textContent = 'N/A';
-        document.getElementById('evRMSE').textContent = 'N/A';
-        document.getElementById('evR2').textContent = 'N/A';
-        document.getElementById('evCutoff').textContent = ev.reason || 'Unavailable';
+        emptyEl.textContent = ev.reason || 'Holdout actual vs predicted data unavailable for datasets spanning 90 days or fewer.';
+        emptyEl.classList.add('visible');
       }
 
-      populateCustomerSelect();
+      // Recent Customer Activity Table (sorted by Recency ascending, then Monetary descending)
+      const recent = [...enrichedCustomers]
+        .sort((a, b) => (a.Recency - b.Recency) || (b.Monetary - a.Monetary))
+        .slice(0, 12);
 
-      const holdoutCard = document.getElementById('holdoutTableCard');
-      const holdoutBtn = document.getElementById('downloadHoldoutBtn');
+      document.getElementById('dashRecentTableBody').innerHTML = recent.length
+        ? recent.map(c => `
+          <tr>
+            <td><strong>${escapeHtml(c.CustomerID)}</strong></td>
+            <td class="num">${fmtNum(c.Recency)} d ago</td>
+            <td class="num">${fmtNum(c.Frequency)}</td>
+            <td class="num">${fmtCurrency(c.Monetary)}</td>
+            <td class="num">${fmtCurrency(c.AverageOrderValue)}</td>
+            <td class="num"><strong>${fmtCurrency(c.PredictedFutureCLV)}</strong></td>
+            <td><span class="badge ${SEGMENT_BADGES[c.segment]}">${escapeHtml(c.segment)}</span></td>
+            <td><button class="btn btn-sm" type="button" data-predict-cid="${escapeHtml(c.CustomerID)}">Predict</button></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No customer records available.</td></tr>';
+    }
+
+    document.getElementById('dashRecentTableBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-predict-cid]');
+      if (btn) inspectCustomerPrediction(btn.dataset.predictCid);
+    });
+
+    function inspectCustomerPrediction(cid) {
+      navigateTo('prediction');
+      const sel = document.getElementById('predCustomerSelect');
+      document.getElementById('predCustomerSearch').value = '';
+      renderPredictionCustomerList(cid);
+      sel.value = cid;
+      loadCustomerIntoPredictionForm(cid);
+      runLivePrediction();
+    }
+
+    /* PAGE 2: CUSTOMER ANALYTICS */
+    function renderAnalyticsPage(data) {
+      const an = data.analytics || {};
+      const meanTenure = enrichedCustomers.length
+        ? enrichedCustomers.reduce((s, c) => s + (Number(c.Tenure) || 0), 0) / enrichedCustomers.length
+        : 0;
+
+      document.getElementById('anMeanRecency').textContent = `${fmtNum(an.mean_recency, 1)} d`;
+      document.getElementById('anMeanFrequency').textContent = fmtNum(an.mean_frequency, 2);
+      document.getElementById('anMeanMonetary').textContent = fmtCurrency(an.mean_monetary);
+      document.getElementById('anMeanTenure').textContent = `Mean tenure: ${fmtNum(meanTenure, 1)} days`;
+      document.getElementById('anMeanAOV').textContent = fmtCurrency(an.mean_aov);
+
+      // RFM Composite Score Distribution
+      const rfmBuckets = {};
+      for (let s = 3; s <= 15; s++) rfmBuckets[s] = 0;
+      for (const c of enrichedCustomers) {
+        rfmBuckets[c.rfmScore] = (rfmBuckets[c.rfmScore] || 0) + 1;
+      }
+      destroyChart('anRfm');
+      charts.anRfm = new Chart(document.getElementById('anRfmChart'), {
+        type: 'bar',
+        data: {
+          labels: Object.keys(rfmBuckets).map(k => `RFM ${k}`),
+          datasets: [{
+            label: 'Customers',
+            data: Object.values(rfmBuckets),
+            backgroundColor: '#2563EB',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      // Monetary Histogram
+      destroyChart('anMon');
+      const monHist = an.monetary_hist || { labels: [], counts: [] };
+      charts.anMon = new Chart(document.getElementById('anMonetaryChart'), {
+        type: 'bar',
+        data: {
+          labels: monHist.labels,
+          datasets: [{
+            label: 'Customers',
+            data: monHist.counts,
+            backgroundColor: '#6D28D9',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      // Behaviour Scatter: Recency vs Monetary
+      destroyChart('anBehav');
+      const step = Math.max(1, Math.floor(enrichedCustomers.length / 350));
+      const sampled = enrichedCustomers.filter((_, idx) => idx % step === 0);
+      charts.anBehav = new Chart(document.getElementById('anBehaviourChart'), {
+        type: 'scatter',
+        data: {
+          datasets: SEGMENT_ORDER.map(seg => ({
+            label: seg.replace(' Customers', ''),
+            data: sampled.filter(c => c.segment === seg).map(c => ({ x: c.Recency, y: c.Monetary })),
+            backgroundColor: SEGMENT_COLORS[seg] + 'B8',
+            pointRadius: 3.5
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 10 } } },
+          scales: {
+            x: { title: { display: true, text: 'Recency (Days)' }, grid: { color: '#F1F5F9' } },
+            y: { title: { display: true, text: 'Monetary Value ($)' }, grid: { color: '#F1F5F9' } }
+          }
+        }
+      });
+
+      // Segment Visualization
+      destroyChart('anSegVis');
+      charts.anSegVis = new Chart(document.getElementById('anSegVisChart'), {
+        type: 'bar',
+        data: {
+          labels: SEGMENT_ORDER.map(s => s.replace(' Customers', '')),
+          datasets: [
+            {
+              label: 'Customer Share (%)',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.pct || 0) * 10) / 10),
+              backgroundColor: '#1E3A8A',
+              borderRadius: 4
+            },
+            {
+              label: 'Revenue Share (%)',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.histRevPct || 0) * 10) / 10),
+              backgroundColor: '#7C3AED',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } },
+          scales: { y: { beginAtZero: true, max: 100, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      anPage = 1;
+      renderAnalyticsTable();
+    }
+
+    function renderAnalyticsTable() {
+      const q = (document.getElementById('anSearchInput').value || '').trim().toLowerCase();
+      const sortMode = document.getElementById('anSortSelect').value;
+
+      let rows = q
+        ? enrichedCustomers.filter(c => String(c.CustomerID).toLowerCase().includes(q))
+        : [...enrichedCustomers];
+
+      rows.sort((a, b) => {
+        if (sortMode === 'Frequency_desc') return b.Frequency - a.Frequency;
+        if (sortMode === 'Recency_asc') return a.Recency - b.Recency;
+        if (sortMode === 'Tenure_desc') return b.Tenure - a.Tenure;
+        if (sortMode === 'AOV_desc') return b.AverageOrderValue - a.AverageOrderValue;
+        return b.Monetary - a.Monetary;
+      });
+
+      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      if (anPage > totalPages) anPage = totalPages;
+      const start = (anPage - 1) * PAGE_SIZE;
+      const slice = rows.slice(start, start + PAGE_SIZE);
+
+      document.getElementById('anTableCount').textContent = `${fmtNum(rows.length)} matching customers`;
+      document.getElementById('anPageInfo').textContent = `Page ${anPage} of ${totalPages}`;
+      document.getElementById('anPrevBtn').disabled = anPage <= 1;
+      document.getElementById('anNextBtn').disabled = anPage >= totalPages;
+
+      document.getElementById('anTableBody').innerHTML = slice.length
+        ? slice.map(c => `
+          <tr>
+            <td><strong>${escapeHtml(c.CustomerID)}</strong></td>
+            <td class="num">${fmtNum(c.Recency)}</td>
+            <td class="num">${fmtNum(c.Frequency)}</td>
+            <td class="num">${fmtCurrency(c.Monetary)}</td>
+            <td class="num">${fmtCurrency(c.AverageOrderValue)}</td>
+            <td class="num">${fmtNum(c.Tenure)}</td>
+            <td class="num"><strong>${c.rfmScore}</strong>/15</td>
+            <td><span class="badge ${SEGMENT_BADGES[c.segment]}">${escapeHtml(c.segment)}</span></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No matching customers found.</td></tr>';
+    }
+
+    document.getElementById('anSearchInput').addEventListener('input', () => { anPage = 1; renderAnalyticsTable(); });
+    document.getElementById('anSortSelect').addEventListener('change', () => { anPage = 1; renderAnalyticsTable(); });
+    document.getElementById('anPrevBtn').addEventListener('click', () => { if (anPage > 1) { anPage--; renderAnalyticsTable(); } });
+    document.getElementById('anNextBtn').addEventListener('click', () => { anPage++; renderAnalyticsTable(); });
+
+    /* PAGE 3: CLV PREDICTION */
+    function renderPredictionCustomerList(preferredCid = null) {
+      const search = (document.getElementById('predCustomerSearch').value || '').trim().toLowerCase();
+      const sel = document.getElementById('predCustomerSelect');
+      const filtered = search
+        ? enrichedCustomers.filter(c => String(c.CustomerID).toLowerCase().includes(search))
+        : enrichedCustomers;
+
+      sel.innerHTML = filtered.slice(0, 2000).map(c =>
+        `<option value="${escapeHtml(c.CustomerID)}">Customer ${escapeHtml(c.CustomerID)} — Spend ${fmtCurrency(c.Monetary)}</option>`
+      ).join('');
+
+      if (preferredCid && filtered.some(c => c.CustomerID === preferredCid)) {
+        sel.value = preferredCid;
+      }
+
+      if (sel.value) {
+        loadCustomerIntoPredictionForm(sel.value);
+      } else {
+        document.getElementById('predResultCustomerLabel').textContent = 'No matching customer found';
+      }
+    }
+
+    function loadCustomerIntoPredictionForm(cid) {
+      const cust = enrichedCustomers.find(c => c.CustomerID === cid);
+      if (!cust) return;
+      document.getElementById('featRecency').value = cust.Recency;
+      document.getElementById('featFrequency').value = cust.Frequency;
+      document.getElementById('featMonetary').value = cust.Monetary;
+      document.getElementById('featAOV').value = cust.AverageOrderValue;
+      document.getElementById('featQty').value = cust.TotalQuantity;
+      document.getElementById('featTenure').value = cust.Tenure;
+
+      updatePredictionDerivedCards(cust, null, 'Click "Predict CLV" to fetch live Random Forest prediction from backend');
+    }
+
+    function updatePredictionDerivedCards(cust, liveRfValue, rfStatusText) {
+      const cohortAov = enrichedCustomers.length
+        ? enrichedCustomers.reduce((s, c) => s + (Number(c.AverageOrderValue) || 0), 0) / enrichedCustomers.length
+        : cust.AverageOrderValue;
+      const prob = computeProbabilityMetrics(cust, cohortAov);
+
+      const clvSorted = enrichedCustomers.map(c => Number(c.PredictedFutureCLV) || 0).sort((a, b) => a - b);
+      const recSorted = enrichedCustomers.map(c => Number(c.Recency) || 0).sort((a, b) => a - b);
+      const freqSorted = enrichedCustomers.map(c => Number(c.Frequency) || 0).sort((a, b) => a - b);
+      const clvRef = liveRfValue !== null ? liveRfValue : (Number(cust.PredictedFutureCLV) || prob.probClv90);
+
+      let segment = cust.segment;
+      if (!segment || liveRfValue !== null) {
+        const clvQ75 = quantile(clvSorted, 0.75);
+        const clvQ50 = quantile(clvSorted, 0.50);
+        const recQ75 = quantile(recSorted, 0.75);
+        const recQ50 = quantile(recSorted, 0.50);
+        const freqQ50 = quantile(freqSorted, 0.50);
+        const freqQ75 = quantile(freqSorted, 0.75);
+        if (prob.pAlive < 0.45 || (cust.Recency > recQ75 && prob.pAlive < 0.65)) {
+          segment = 'At-Risk Customers';
+        } else if (clvRef >= clvQ75 || (clvRef >= clvQ50 && cust.Frequency >= freqQ75)) {
+          segment = 'High-Value Customers';
+        } else if (cust.Frequency >= freqQ50 || (clvRef >= clvQ50 && cust.Recency <= recQ50)) {
+          segment = 'Loyal Customers';
+        } else {
+          segment = 'Potential Loyal Customers';
+        }
+      }
+
+      document.getElementById('predResultCustomerLabel').textContent =
+        cust.CustomerID ? `Customer ID: ${cust.CustomerID}` : 'Custom RFM Profile';
+
+      const badge = document.getElementById('predSegmentBadge');
+      badge.textContent = segment;
+      badge.className = 'badge ' + (SEGMENT_BADGES[segment] || 'badge-high');
+      document.getElementById('predSegmentText').textContent = segment.replace(' Customers', '');
+
+      if (liveRfValue === null) {
+        document.getElementById('predRfValue').textContent = 'Awaiting Prediction';
+        document.getElementById('predSpreadText').textContent = '—';
+      } else if (liveRfValue === 'UNAVAILABLE') {
+        document.getElementById('predRfValue').textContent = 'Unavailable';
+        document.getElementById('predSpreadText').textContent = '—';
+      } else {
+        document.getElementById('predRfValue').textContent = fmtCurrency(liveRfValue);
+        const diff = liveRfValue - prob.probClv90;
+        document.getElementById('predSpreadText').textContent = (diff >= 0 ? '+' : '') + fmtCurrency(diff);
+      }
+
+      document.getElementById('predRfStatus').textContent = rfStatusText;
+      document.getElementById('predPAlivePill').textContent = `P(Alive): ${(prob.pAlive * 100).toFixed(1)}%`;
+      document.getElementById('predProbValue').textContent = fmtCurrency(prob.probClv90);
+      document.getElementById('predProbBreakdown').textContent =
+        `Expected 90d Orders: ${prob.expOrders90.toFixed(2)} | Expected AOV: ${fmtCurrency(prob.expAov)} | Undiscounted: ${fmtCurrency(prob.expFutureRev)}`;
+      document.getElementById('predHistSpend').textContent = fmtCurrency(cust.Monetary);
+      document.getElementById('predRecommendation').textContent = getSegmentRecommendation(
+        segment,
+        { ...cust, PredictedFutureCLV: liveRfValue && typeof liveRfValue === 'number' ? liveRfValue : prob.probClv90 },
+        prob
+      );
+    }
+
+    async function runLivePrediction() {
+      const btn = document.getElementById('predictClvBtn');
+      const spin = document.getElementById('predictBtnSpinner');
+      const lbl = document.getElementById('predictBtnLabel');
+
+      const cid = document.getElementById('predCustomerSelect').value;
+      const existing = enrichedCustomers.find(c => c.CustomerID === cid);
+      const featureInput = {
+        CustomerID: existing ? existing.CustomerID : 'Custom Profile',
+        Recency: Number(document.getElementById('featRecency').value),
+        Frequency: Number(document.getElementById('featFrequency').value),
+        Monetary: Number(document.getElementById('featMonetary').value),
+        AverageOrderValue: Number(document.getElementById('featAOV').value),
+        TotalQuantity: Number(document.getElementById('featQty').value),
+        Tenure: Number(document.getElementById('featTenure').value)
+      };
+
+      btn.disabled = true;
+      spin.style.display = 'inline-block';
+      lbl.textContent = 'Predicting...';
+
+      try {
+        const res = await fetch('/api/predict-custom', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(featureInput)
+        });
+        const raw = await res.text();
+        let json = {};
+        try { json = JSON.parse(raw); } catch {}
+        if (!res.ok || typeof json.predicted_future_clv !== 'number') {
+          throw new Error(json.error || `Backend returned HTTP ${res.status}`);
+        }
+        updatePredictionDerivedCards(
+          featureInput,
+          json.predicted_future_clv,
+          'Live 200-tree Random Forest prediction via /api/predict-custom'
+        );
+      } catch (err) {
+        updatePredictionDerivedCards(
+          featureInput,
+          'UNAVAILABLE',
+          `Prediction backend unavailable (${err.message}). No synthetic ML result shown.`
+        );
+        showAlert(`CLV Prediction failed: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        spin.style.display = 'none';
+        lbl.textContent = 'Predict CLV';
+      }
+    }
+
+    document.getElementById('predCustomerSearch').addEventListener('input', () => renderPredictionCustomerList());
+    document.getElementById('predCustomerSelect').addEventListener('change', (e) => loadCustomerIntoPredictionForm(e.target.value));
+    document.getElementById('predResetFeaturesBtn').addEventListener('click', () => {
+      const cid = document.getElementById('predCustomerSelect').value;
+      if (cid) loadCustomerIntoPredictionForm(cid);
+    });
+    document.getElementById('predForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runLivePrediction();
+    });
+    document.getElementById('predDownloadBtn').addEventListener('click', () => {
+      downloadCsvRows(
+        'customer_clv_predictions.csv',
+        enrichedCustomers,
+        ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'AverageOrderValue', 'TotalQuantity', 'Tenure', 'PredictedFutureCLV', 'probClv90', 'pAlive', 'segment']
+      );
+    });
+
+    /* PAGE 4: PROBABILITY ANALYSIS */
+    function renderProbabilityPage(data) {
+      const n = enrichedCustomers.length || 1;
+      const meanFreq = enrichedCustomers.reduce((s, c) => s + c.expOrders90, 0) / n;
+      const meanPAlive = enrichedCustomers.reduce((s, c) => s + c.pAlive, 0) / n;
+      const meanExpAov = enrichedCustomers.reduce((s, c) => s + c.expAov, 0) / n;
+      const meanFutRev = enrichedCustomers.reduce((s, c) => s + c.expFutureRev, 0) / n;
+      const meanProbClv = enrichedCustomers.reduce((s, c) => s + c.probClv90, 0) / n;
+      const meanRfClv = enrichedCustomers.reduce((s, c) => s + (Number(c.PredictedFutureCLV) || 0), 0) / n;
+
+      document.getElementById('probMeanFreq').textContent = `${meanFreq.toFixed(2)} orders`;
+      document.getElementById('probMeanPAlive').textContent = `Mean P(Alive): ${(meanPAlive * 100).toFixed(1)}%`;
+      document.getElementById('probMeanAOV').textContent = fmtCurrency(meanExpAov);
+      document.getElementById('probObservedAOV').textContent = `Observed Mean AOV: ${fmtCurrency(data.analytics?.mean_aov)}`;
+      document.getElementById('probMeanFutureRev').textContent = fmtCurrency(meanFutRev);
+      document.getElementById('probMeanCLV').textContent = fmtCurrency(meanProbClv);
+      document.getElementById('probVsRfDelta').textContent = `RF Mean 90d CLV: ${fmtCurrency(meanRfClv)}`;
+
+      // Scatter comparison: Probability CLV vs RF Predicted CLV
+      destroyChart('probScatter');
+      const step = Math.max(1, Math.floor(enrichedCustomers.length / 350));
+      const pts = enrichedCustomers.filter((_, idx) => idx % step === 0)
+        .map(c => ({ x: c.probClv90, y: c.PredictedFutureCLV }));
+      const maxVal = Math.max(10, ...pts.map(p => Math.max(p.x, p.y)));
+      charts.probScatter = new Chart(document.getElementById('probCompareScatter'), {
+        type: 'scatter',
+        data: {
+          datasets: [
+            { label: 'Customers', data: pts, backgroundColor: 'rgba(109, 40, 217, 0.65)', pointRadius: 3.5 },
+            { label: 'Equal Forecast (y = x)', type: 'line', data: [{ x: 0, y: 0 }, { x: maxVal, y: maxVal }], borderColor: '#1E3A8A', borderDash: [5, 4], pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { title: { display: true, text: 'Probability-Based 90d CLV ($)' }, grid: { color: '#F1F5F9' } },
+            y: { title: { display: true, text: 'Random Forest 90d CLV ($)' }, grid: { color: '#F1F5F9' } }
+          }
+        }
+      });
+
+      // Segment comparison grouped bar
+      destroyChart('probBar');
+      charts.probBar = new Chart(document.getElementById('probCompareBar'), {
+        type: 'bar',
+        data: {
+          labels: SEGMENT_ORDER.map(s => s.replace(' Customers', '')),
+          datasets: [
+            {
+              label: 'Probability-Based CLV ($)',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.avgProbClv || 0) * 100) / 100),
+              backgroundColor: '#7C3AED',
+              borderRadius: 4
+            },
+            {
+              label: 'Random Forest CLV ($)',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.avgPredClv || 0) * 100) / 100),
+              backgroundColor: '#1E3A8A',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } },
+          scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      probPage = 1;
+      renderProbabilityTable();
+    }
+
+    function renderProbabilityTable() {
+      const q = (document.getElementById('probSearchInput').value || '').trim().toLowerCase();
+      const rows = q
+        ? enrichedCustomers.filter(c => String(c.CustomerID).toLowerCase().includes(q))
+        : enrichedCustomers;
+
+      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      if (probPage > totalPages) probPage = totalPages;
+      const start = (probPage - 1) * PAGE_SIZE;
+      const slice = rows.slice(start, start + PAGE_SIZE);
+
+      document.getElementById('probTableCount').textContent = `${fmtNum(rows.length)} customers`;
+      document.getElementById('probPageInfo').textContent = `Page ${probPage} of ${totalPages}`;
+      document.getElementById('probPrevBtn').disabled = probPage <= 1;
+      document.getElementById('probNextBtn').disabled = probPage >= totalPages;
+
+      document.getElementById('probTableBody').innerHTML = slice.length
+        ? slice.map(c => {
+          const diff = (Number(c.PredictedFutureCLV) || 0) - c.probClv90;
+          return `
+            <tr>
+              <td><strong>${escapeHtml(c.CustomerID)}</strong></td>
+              <td class="num">${(c.pAlive * 100).toFixed(1)}%</td>
+              <td class="num">${c.expOrders90.toFixed(2)}</td>
+              <td class="num">${fmtCurrency(c.expAov)}</td>
+              <td class="num">${fmtCurrency(c.expFutureRev)}</td>
+              <td class="num"><strong>${fmtCurrency(c.probClv90)}</strong></td>
+              <td class="num"><strong>${fmtCurrency(c.PredictedFutureCLV)}</strong></td>
+              <td class="num" style="color:${diff >= 0 ? '#1E3A8A' : '#6D28D9'}">${diff >= 0 ? '+' : ''}${fmtCurrency(diff)}</td>
+            </tr>
+          `;
+        }).join('')
+        : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No matching customers found.</td></tr>';
+    }
+
+    document.getElementById('probSearchInput').addEventListener('input', () => { probPage = 1; renderProbabilityTable(); });
+    document.getElementById('probPrevBtn').addEventListener('click', () => { if (probPage > 1) { probPage--; renderProbabilityTable(); } });
+    document.getElementById('probNextBtn').addEventListener('click', () => { probPage++; renderProbabilityTable(); });
+
+    /* PAGE 5: MODEL PERFORMANCE */
+    function renderPerformancePage(data) {
+      const ev = data.evaluation || {};
+      const ins = data.insights || {};
+      const params = ins.model_params || {};
+
+      document.getElementById('perfModelName').textContent = 'Random Forest Regressor';
+      document.getElementById('perfModelParams').textContent =
+        params.n_estimators ? `${params.n_estimators} trees • max_depth=${params.max_depth}` : '200 trees';
+
+      destroyChart('perfScatter');
+      destroyChart('perfError');
+      destroyChart('perfImp');
+
+      const scatterEmpty = document.getElementById('perfScatterEmpty');
+      const errorEmpty = document.getElementById('perfErrorEmpty');
+
+      if (ev.available) {
+        scatterEmpty.classList.remove('visible');
+        errorEmpty.classList.remove('visible');
+
+        document.getElementById('perfMAE').textContent = fmtCurrency(ev.mae);
+        document.getElementById('perfRMSE').textContent = fmtCurrency(ev.rmse);
+        document.getElementById('perfR2').textContent = Number(ev.r2).toFixed(4);
+        document.getElementById('perfSplitNote').textContent = `${ev.test_samples} test / ${ev.train_samples} train`;
+        document.getElementById('perfCutoffNote').textContent = `Cutoff date: ${ev.cutoff_date || 'N/A'}`;
+
+        const pts = ev.scatter || [];
+        const maxVal = Math.max(10, ...pts.map(p => Math.max(p.x, p.y)));
+        charts.perfScatter = new Chart(document.getElementById('perfScatterChart'), {
+          type: 'scatter',
+          data: {
+            datasets: [
+              { label: 'Holdout Customers', data: pts, backgroundColor: 'rgba(30, 58, 138, 0.7)', pointRadius: 3.5 },
+              { label: 'Ideal Fit (y = x)', type: 'line', data: [{ x: 0, y: 0 }, { x: maxVal, y: maxVal }], borderColor: '#DC2626', borderDash: [6, 4], pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { title: { display: true, text: 'Actual 90-Day Revenue ($)' }, grid: { color: '#F1F5F9' } },
+              y: { title: { display: true, text: 'Predicted 90-Day Revenue ($)' }, grid: { color: '#F1F5F9' } }
+            }
+          }
+        });
+
+        // Build Residual Histogram from actual evaluation points
+        const residuals = (ev.holdout_rows && ev.holdout_rows.length)
+          ? ev.holdout_rows.map(r => r.Error)
+          : pts.map(p => Math.round((p.y - p.x) * 100) / 100);
+
+        const errHist = buildHistogram(residuals, 14);
+        charts.perfError = new Chart(document.getElementById('perfErrorChart'), {
+          type: 'bar',
+          data: {
+            labels: errHist.labels,
+            datasets: [{
+              label: 'Holdout Customers',
+              data: errHist.counts,
+              backgroundColor: '#7C3AED',
+              borderRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { title: { display: true, text: 'Prediction Error: Predicted - Actual ($)' }, grid: { display: false } },
+              y: { beginAtZero: true, grid: { color: '#F1F5F9' } }
+            }
+          }
+        });
+      } else {
+        document.getElementById('perfMAE').textContent = 'N/A';
+        document.getElementById('perfRMSE').textContent = 'N/A';
+        document.getElementById('perfR2').textContent = 'N/A';
+        document.getElementById('perfSplitNote').textContent = 'Holdout unavailable';
+        document.getElementById('perfCutoffNote').textContent = ev.reason || 'Unavailable';
+        scatterEmpty.textContent = ev.reason || 'Evaluation unavailable for this dataset.';
+        errorEmpty.textContent = ev.reason || 'Residual distribution unavailable without holdout evaluation.';
+        scatterEmpty.classList.add('visible');
+        errorEmpty.classList.add('visible');
+      }
+
+      // Feature Importance
+      const imps = ins.feature_importance || [];
+      charts.perfImp = new Chart(document.getElementById('perfImportanceChart'), {
+        type: 'bar',
+        data: {
+          labels: [...imps].reverse().map(i => i.feature),
+          datasets: [{
+            label: 'Importance (%)',
+            data: [...imps].reverse().map(i => i.importance_pct),
+            backgroundColor: '#1E3A8A',
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, grid: { color: '#F1F5F9' } }, y: { grid: { display: false } } }
+        }
+      });
+
+      document.getElementById('perfImportanceTable').innerHTML = imps.map(i =>
+        `<tr><td><strong>${escapeHtml(i.feature)}</strong></td><td class="num">${Number(i.importance_pct).toFixed(2)}%</td></tr>`
+      ).join('');
+
+      const topDriverText = imps.length >= 2
+        ? `Primary drivers in the Random Forest model are <strong>${escapeHtml(imps[0].feature)}</strong> (${imps[0].importance_pct}%) and <strong>${escapeHtml(imps[1].feature)}</strong> (${imps[1].importance_pct}%).`
+        : '';
+
+      if (ev.available) {
+        document.getElementById('perfSummaryBody').innerHTML = `
+          <p style="margin:0;">
+            Evaluated chronologically at cutoff date <strong>${escapeHtml(ev.cutoff_date)}</strong> across
+            <strong>${fmtNum(ev.test_samples)}</strong> holdout customers (Train set: <strong>${escapeHtml(ev.train_samples)}</strong>).
+            The Random Forest Regressor achieved <strong>MAE = ${fmtCurrency(ev.mae)}</strong>,
+            <strong>RMSE = ${fmtCurrency(ev.rmse)}</strong>, and <strong>R&sup2; = ${Number(ev.r2).toFixed(4)}</strong>
+            on unseen 90-day future revenue. ${topDriverText}
+          </p>
+        `;
+      } else {
+        document.getElementById('perfSummaryBody').innerHTML = `
+          <p style="margin:0;color:var(--warning);">
+            <strong>Evaluation Pending / Unavailable:</strong> ${escapeHtml(ev.reason || 'Dataset requires > 90 days of history for chronological holdout validation.')}
+            ${topDriverText}
+          </p>
+        `;
+      }
+
+      const holdoutCard = document.getElementById('perfHoldoutCard');
+      const holdoutBtn = document.getElementById('perfDownloadHoldoutBtn');
       if (ev.available && ev.holdout_rows && ev.holdout_rows.length) {
         holdoutCard.style.display = 'block';
-        holdoutBtn.style.display = 'inline-block';
-        document.getElementById('holdoutTableBody').innerHTML = ev.holdout_rows.slice(0, 100)
-          .map(r => `<tr><td>${r.CustomerID}</td><td>${r.Recency}d</td><td>${r.Frequency}</td><td>${fmtCurrency(r.Monetary)}</td><td>${fmtCurrency(r.Predicted_Future_Revenue)}</td><td><strong>${fmtCurrency(r.Actual_Future_Revenue)}</strong></td><td style="color:${Math.abs(r.Error) > 100 ? '#DC2626' : '#0F172A'}">${fmtCurrency(r.Error)}</td></tr>`)
-          .join('');
+        holdoutBtn.style.display = 'inline-flex';
+        document.getElementById('perfHoldoutTableBody').innerHTML = ev.holdout_rows.slice(0, 100).map(r => `
+          <tr>
+            <td><strong>${escapeHtml(r.CustomerID)}</strong></td>
+            <td class="num">${fmtNum(r.Recency)} d</td>
+            <td class="num">${fmtNum(r.Frequency)}</td>
+            <td class="num">${fmtCurrency(r.Monetary)}</td>
+            <td class="num">${fmtCurrency(r.Predicted_Future_Revenue)}</td>
+            <td class="num"><strong>${fmtCurrency(r.Actual_Future_Revenue)}</strong></td>
+            <td class="num" style="color:${Math.abs(r.Error) > 100 ? '#DC2626' : '#0F172A'}">${fmtCurrency(r.Error)}</td>
+          </tr>
+        `).join('');
       } else {
         holdoutCard.style.display = 'none';
         holdoutBtn.style.display = 'none';
       }
+    }
 
-      const imps = data.insights.feature_importance;
-      document.getElementById('importanceTableBody').innerHTML = imps
-        .map(i => `<tr><td>${i.feature}</td><td><strong>${i.importance_pct.toFixed(2)}%</strong></td></tr>`)
-        .join('');
-      if (imps.length >= 3) {
-        document.getElementById('insightSummary').innerHTML =
-          `<strong>${imps[0].feature}</strong> (${imps[0].importance_pct}%) and <strong>${imps[1].feature}</strong> (${imps[1].importance_pct}%) drive the majority of predicted 90-day FutureCLV, followed by <strong>${imps[2].feature}</strong> (${imps[2].importance_pct}%).`;
+    document.getElementById('perfDownloadHoldoutBtn').addEventListener('click', () => {
+      const hRows = currentData.evaluation?.holdout_rows || [];
+      if (hRows.length) {
+        downloadCsvRows(
+          'holdout_actual_vs_predicted.csv',
+          hRows,
+          ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'Predicted_Future_Revenue', 'Actual_Future_Revenue', 'Error', 'Absolute_Error']
+        );
       }
+    });
 
-      destroyChart('imp');
-      charts.imp = new Chart(document.getElementById('importanceChart'), {
+    /* PAGE 6: CUSTOMER SEGMENTATION */
+    function renderSegmentationPage() {
+      const cardTone = {
+        'High-Value Customers': 'navy',
+        'Loyal Customers': 'purple',
+        'Potential Loyal Customers': 'teal',
+        'At-Risk Customers': 'danger'
+      };
+
+      document.getElementById('segSummaryCards').innerHTML = SEGMENT_ORDER.map(seg => {
+        const s = segmentSummary[seg] || { count: 0, pct: 0, histRev: 0, avgPredClv: 0 };
+        return `
+          <div class="card kpi-card ${cardTone[seg]}">
+            <div class="kpi-label">${escapeHtml(seg)}</div>
+            <div class="kpi-value">${fmtNum(s.count)}</div>
+            <div class="kpi-foot">${s.pct.toFixed(1)}% of base &bull; Avg CLV ${fmtCurrency(s.avgPredClv)}</div>
+          </div>
+        `;
+      }).join('');
+
+      const playbooks = [
+        { seg: 'High-Value Customers', title: 'VIP Retention & Exclusivity', text: 'Protect top spenders with dedicated account touchpoints, priority fulfillment, and high-margin bundle offers.' },
+        { seg: 'Loyal Customers', title: 'Basket Expansion', text: 'Increase order value through personalized cross-sell recommendations and milestone loyalty rewards.' },
+        { seg: 'Potential Loyal Customers', title: 'Habit Formation', text: 'Convert early buyers into repeat purchasers using automated follow-up offers within 14–30 days.' },
+        { seg: 'At-Risk Customers', title: 'Reactivation & Win-Back', text: 'Target high-recency accounts with replenishment nudges and time-bound comeback incentives.' }
+      ];
+
+      document.getElementById('segPlaybookCards').innerHTML = playbooks.map(p => `
+        <div class="card">
+          <span class="badge ${SEGMENT_BADGES[p.seg]}" style="margin-bottom:0.5rem;">${escapeHtml(p.seg.replace(' Customers', ''))}</span>
+          <h3 style="margin:0 0 0.3rem;font-size:0.9rem;color:var(--navy-dark);">${escapeHtml(p.title)}</h3>
+          <p style="margin:0;font-size:0.8rem;color:var(--text-secondary);">${escapeHtml(p.text)}</p>
+        </div>
+      `).join('');
+
+      destroyChart('segShare');
+      charts.segShare = new Chart(document.getElementById('segShareChart'), {
         type: 'bar',
         data: {
-          labels: imps.map(i => i.feature).reverse(),
-          datasets: [{ label: 'Importance (%)', data: imps.map(i => i.importance_pct).reverse(), backgroundColor: '#6D28D9' }]
+          labels: SEGMENT_ORDER.map(s => s.replace(' Customers', '')),
+          datasets: [
+            {
+              label: '% of Customers',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.pct || 0) * 10) / 10),
+              backgroundColor: '#2563EB',
+              borderRadius: 4
+            },
+            {
+              label: '% of Historical Revenue',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.histRevPct || 0) * 10) / 10),
+              backgroundColor: '#7C3AED',
+              borderRadius: 4
+            }
+          ]
         },
-        options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } },
+          scales: { y: { beginAtZero: true, max: 100, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
       });
+
+      destroyChart('segValue');
+      charts.segValue = new Chart(document.getElementById('segValueChart'), {
+        type: 'bar',
+        data: {
+          labels: SEGMENT_ORDER.map(s => s.replace(' Customers', '')),
+          datasets: [
+            {
+              label: 'Avg Historical Spend ($)',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.avgHistRev || 0) * 100) / 100),
+              backgroundColor: '#0F172A',
+              borderRadius: 4
+            },
+            {
+              label: 'Avg Predicted 90d CLV ($)',
+              data: SEGMENT_ORDER.map(s => Math.round((segmentSummary[s]?.avgPredClv || 0) * 100) / 100),
+              backgroundColor: '#0D9488',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } },
+          scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      segPage = 1;
+      renderSegmentationTable();
     }
 
-    function populateCustomerSelect() {
-      const sel = document.getElementById('customerSelect');
-      const prevSearch = (document.getElementById('customerSearch').value || '').trim().toLowerCase();
-      const filteredCustomers = prevSearch
-        ? currentData.customers.filter(c => String(c.CustomerID).toLowerCase().includes(prevSearch))
-        : currentData.customers;
-      sel.innerHTML = filteredCustomers.slice(0, 2000)
-        .map(c => `<option value="${c.CustomerID}">Customer ${c.CustomerID} (Pred: ${fmtCurrency(c.PredictedFutureCLV)})</option>`)
+    function renderSegmentationTable() {
+      const q = (document.getElementById('segSearchInput').value || '').trim().toLowerCase();
+      let rows = activeSegFilter === 'ALL'
+        ? enrichedCustomers
+        : enrichedCustomers.filter(c => c.segment === activeSegFilter);
+
+      if (q) {
+        rows = rows.filter(c => String(c.CustomerID).toLowerCase().includes(q));
+      }
+
+      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      if (segPage > totalPages) segPage = totalPages;
+      const start = (segPage - 1) * PAGE_SIZE;
+      const slice = rows.slice(start, start + PAGE_SIZE);
+
+      document.getElementById('segPageInfo').textContent = `Showing ${slice.length} of ${fmtNum(rows.length)} customers (Page ${segPage}/${totalPages})`;
+      document.getElementById('segPrevBtn').disabled = segPage <= 1;
+      document.getElementById('segNextBtn').disabled = segPage >= totalPages;
+
+      document.getElementById('segTableBody').innerHTML = slice.length
+        ? slice.map(c => `
+          <tr>
+            <td><strong>${escapeHtml(c.CustomerID)}</strong></td>
+            <td><span class="badge ${SEGMENT_BADGES[c.segment]}">${escapeHtml(c.segment)}</span></td>
+            <td class="num">${fmtNum(c.Recency)}</td>
+            <td class="num">${fmtNum(c.Frequency)}</td>
+            <td class="num">${fmtCurrency(c.Monetary)}</td>
+            <td class="num"><strong>${fmtCurrency(c.PredictedFutureCLV)}</strong></td>
+            <td class="num">${(c.pAlive * 100).toFixed(1)}%</td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">No matching customers in this segment.</td></tr>';
+    }
+
+    document.querySelectorAll('#segFilterPills .filter-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('#segFilterPills .filter-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        activeSegFilter = pill.dataset.segment;
+        segPage = 1;
+        renderSegmentationTable();
+      });
+    });
+    document.getElementById('segSearchInput').addEventListener('input', () => { segPage = 1; renderSegmentationTable(); });
+    document.getElementById('segPrevBtn').addEventListener('click', () => { if (segPage > 1) { segPage--; renderSegmentationTable(); } });
+    document.getElementById('segNextBtn').addEventListener('click', () => { segPage++; renderSegmentationTable(); });
+
+    /* PAGE 7: DATASET UPLOAD & PREVIEW */
+    function renderUploadSummary(data) {
+      const ov = data.overview || {};
+      document.getElementById('upFilename').textContent = data.dataset_name || '—';
+      document.getElementById('upRecordCount').textContent = `${fmtNum(ov.cleaned_rows)} valid / ${fmtNum(ov.raw_rows)} raw`;
+      document.getElementById('upCustomerCount').textContent = fmtNum(ov.total_customers);
+
+      const valBadge = document.getElementById('upValidationBadge');
+      valBadge.textContent = 'Validated & Scored';
+      valBadge.className = 'badge badge-ok';
+      document.getElementById('upStatusText').textContent = `Valid (${ov.date_min || '?'} to ${ov.date_max || '?'})`;
+
+      const auditRows = [
+        ['Raw Rows Loaded', fmtNum(ov.raw_rows)],
+        ['Valid Cleaned Rows', fmtNum(ov.cleaned_rows)],
+        ['Missing CustomerID Removed', fmtNum(ov.missing_customer_removed)],
+        ['Cancelled Invoices Removed', fmtNum(ov.cancelled_removed)],
+        ['Zero / Negative Quantity Removed', fmtNum(ov.non_positive_qty_removed)],
+        ['Zero / Negative UnitPrice Removed', fmtNum(ov.non_positive_price_removed)],
+        ['Invalid Dates Removed', fmtNum(ov.invalid_dates_removed)]
+      ];
+      document.getElementById('upAuditBody').innerHTML = auditRows
+        .map(([k, v]) => `<tr><td>${k}</td><td class="num"><strong>${v}</strong></td></tr>`)
         .join('');
-      updateSelectedCustomer();
+
+      if (uploadPreviewState) {
+        document.getElementById('upPreviewSub').textContent = `Detected columns and first ${uploadPreviewState.rows.length} rows from ${uploadPreviewState.filename}`;
+        document.getElementById('upColumnBadges').innerHTML = uploadPreviewState.headers
+          .map(h => `<span class="badge badge-high">${escapeHtml(h)}</span>`).join('');
+        document.getElementById('upPreviewHead').innerHTML =
+          `<tr>${uploadPreviewState.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+        document.getElementById('upPreviewBody').innerHTML = uploadPreviewState.rows
+          .map(r => `<tr>${uploadPreviewState.headers.map((_, i) => `<td>${escapeHtml(r[i] ?? '')}</td>`).join('')}</tr>`)
+          .join('');
+      } else {
+        const defaultCols = ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'AverageOrderValue', 'TotalQuantity', 'Tenure', 'PredictedFutureCLV'];
+        document.getElementById('upPreviewSub').textContent =
+          `Showing active aggregated customer schema from bundled ${data.dataset_name} (upload a file for raw row preview)`;
+        document.getElementById('upColumnBadges').innerHTML = defaultCols
+          .map(h => `<span class="badge badge-loyal">${escapeHtml(h)}</span>`).join('');
+        document.getElementById('upPreviewHead').innerHTML =
+          `<tr>${defaultCols.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+        document.getElementById('upPreviewBody').innerHTML = enrichedCustomers.slice(0, 5)
+          .map(c => `<tr>${defaultCols.map(h => `<td class="num">${escapeHtml(c[h])}</td>`).join('')}</tr>`)
+          .join('');
+      }
     }
 
-    function updateSelectedCustomer() {
-      const cid = document.getElementById('customerSelect').value;
-      const cust = currentData.customers.find(c => c.CustomerID === cid);
-      if (!cust) {
-        document.getElementById('selCustCLV').textContent = '—';
-        document.getElementById('selCustMeta').textContent = 'No matching customer';
-        document.getElementById('selCustHoldout').textContent = '';
-        return;
+    /* CSV & XLSX Parsing + Backend Scoring */
+    function buildHistogram(values, bins = 14) {
+      if (!values.length) return { labels: [], counts: [] };
+      const lo = Math.min(...values);
+      const hi = Math.max(...values);
+      if (hi <= lo) return { labels: [lo.toFixed(0)], counts: [values.length] };
+      const step = (hi - lo) / bins;
+      const counts = new Array(bins).fill(0);
+      for (const v of values) {
+        let idx = Math.floor((v - lo) / step);
+        if (idx >= bins) idx = bins - 1;
+        if (idx < 0) idx = 0;
+        counts[idx]++;
       }
-      document.getElementById('selCustCLV').textContent = fmtCurrency(cust.PredictedFutureCLV);
-      document.getElementById('selCustMeta').textContent =
-        `Recency: ${cust.Recency}d | Frequency: ${cust.Frequency} | Monetary: ${fmtCurrency(cust.Monetary)} | AOV: ${fmtCurrency(cust.AverageOrderValue)} | Qty: ${cust.TotalQuantity} | Tenure: ${cust.Tenure}d`;
-
-      const holdoutEl = document.getElementById('selCustHoldout');
-      const hRows = (currentData.evaluation && currentData.evaluation.holdout_rows) || [];
-      const hMatch = hRows.find(r => r.CustomerID === cid);
-      if (hMatch) {
-        holdoutEl.textContent = `Holdout Ground Truth (90d) -> Predicted: ${fmtCurrency(hMatch.Predicted_Future_Revenue)} | Actual: ${fmtCurrency(hMatch.Actual_Future_Revenue)} | Error: ${fmtCurrency(hMatch.Error)}`;
-      } else {
-        holdoutEl.textContent = '';
-      }
+      const labels = Array.from({ length: bins }, (_, i) => `${(lo + i * step).toFixed(0)} to ${(lo + (i + 1) * step).toFixed(0)}`);
+      return { labels, counts };
     }
 
     function parseCsvLine(line) {
@@ -651,14 +2914,19 @@
     }
 
     function parseDateMs(raw) {
-      const s = (raw || '').trim();
+      if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+        return raw.getTime();
+      }
+      if (typeof raw === 'number' && Number.isFinite(raw) && raw > 20000 && raw < 80000) {
+        // Excel serial date fallback
+        return Math.round((raw - 25569) * 86400 * 1000);
+      }
+      const s = String(raw || '').trim();
       if (!s) return NaN;
-      // Handle YYYY-MM-DD[ HH:MM:SS]
       if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
         const t = Date.parse(s.replace(' ', 'T'));
         if (!Number.isNaN(t)) return t;
       }
-      // Handle MM/DD/YYYY or DD/MM/YYYY with optional HH:MM[:SS]
       const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
       if (m) {
         const a = parseInt(m[1], 10);
@@ -676,6 +2944,28 @@
 
     function fmtYmd(ms) {
       return new Date(ms).toISOString().slice(0, 10);
+    }
+
+    function fmtYm(ms) {
+      return new Date(ms).toISOString().slice(0, 7);
+    }
+
+    function resolveCols(headers) {
+      const lower = {};
+      headers.forEach((h, idx) => { lower[String(h).toLowerCase().replace(/[\s_-]+/g, '')] = idx; });
+      const find = (names) => {
+        for (const n of names) {
+          if (lower[n] !== undefined) return lower[n];
+        }
+        return -1;
+      };
+      return {
+        cid: find(['customerid', 'custid']),
+        inv: find(['invoice', 'invoiceno', 'orderid']),
+        dt: find(['invoicedate', 'orderdate', 'date']),
+        qty: find(['quantity', 'qty']),
+        price: find(['price', 'unitprice'])
+      };
     }
 
     async function streamCsvPass(file, onRow, onProgress) {
@@ -711,45 +3001,43 @@
       return headers || [];
     }
 
-    function resolveCols(headers) {
-      const lower = {};
-      headers.forEach((h, idx) => { lower[h.toLowerCase().replace(/[\s_-]+/g, '')] = idx; });
-      const find = (names) => {
-        for (const n of names) {
-          if (lower[n] !== undefined) return lower[n];
-        }
-        return -1;
-      };
-      return {
-        cid: find(['customerid', 'custid']),
-        inv: find(['invoice', 'invoiceno', 'orderid']),
-        dt: find(['invoicedate', 'orderdate', 'date']),
-        qty: find(['quantity', 'qty']),
-        price: find(['price', 'unitprice']),
-      };
-    }
+    async function parseTransactionFileToPayload(file, onProgress) {
+      const lowerName = file.name.toLowerCase();
+      const isXlsx = lowerName.endsWith('.xlsx');
+      const isCsv = lowerName.endsWith('.csv');
+      if (!isCsv && !isXlsx) {
+        throw new Error('Unsupported file type. Please upload a .csv or .xlsx transaction file.');
+      }
 
-    async function streamProcessLargeCSV(file) {
       let cols = null;
+      let previewHeaders = [];
+      const previewRows = [];
       let rawRows = 0, cleanedRows = 0, missCust = 0, cancelled = 0, badQty = 0, badPrice = 0, badDate = 0;
       let totalRevenue = 0;
       let minMs = Infinity, maxMs = -Infinity;
       const uniqueInvoices = new Set();
       const fullCust = new Map();
+      const monthlyMap = new Map();
+      const cachedRowsForHoldout = isXlsx ? [] : null;
 
-      await streamCsvPass(file, (fields, headers) => {
+      function ingestRow(fields, headers) {
         if (!cols) {
+          previewHeaders = headers;
           cols = resolveCols(headers);
           if (cols.cid < 0 || cols.inv < 0 || cols.dt < 0 || cols.qty < 0 || cols.price < 0) {
-            throw new Error('Missing required columns. Expected Invoice/InvoiceNo, InvoiceDate, Quantity, Price/UnitPrice, Customer ID.');
+            throw new Error('Missing required columns. Expected CustomerID, InvoiceNo, InvoiceDate, Quantity, UnitPrice.');
           }
         }
         rawRows++;
-        let cid = (fields[cols.cid] || '').trim();
-        if (!cid || cid.toLowerCase() === 'nan' || cid.toLowerCase() === 'none') { missCust++; return; }
+        if (previewRows.length < 5) {
+          previewRows.push(fields.map(v => v instanceof Date ? v.toISOString().slice(0, 19).replace('T', ' ') : String(v ?? '')));
+        }
+
+        let cid = String(fields[cols.cid] ?? '').trim();
+        if (!cid || ['nan', 'none', 'null'].includes(cid.toLowerCase())) { missCust++; return; }
         if (cid.endsWith('.0')) cid = cid.slice(0, -2);
 
-        const inv = (fields[cols.inv] || '').trim();
+        const inv = String(fields[cols.inv] ?? '').trim();
         if (!inv || inv.toUpperCase().startsWith('C')) { cancelled++; return; }
 
         const qty = parseFloat(fields[cols.qty]);
@@ -768,10 +3056,16 @@
         if (ms < minMs) minMs = ms;
         if (ms > maxMs) maxMs = ms;
 
+        const ym = fmtYm(ms);
+        monthlyMap.set(ym, (monthlyMap.get(ym) || 0) + amt);
+
+        if (cachedRowsForHoldout) {
+          cachedRowsForHoldout.push({ cid, inv, qty, amt, ms });
+        }
+
         let rec = fullCust.get(cid);
         if (!rec) {
-          rec = { last: ms, first: ms, invs: new Set([inv]), mon: amt, qty: qty };
-          fullCust.set(cid, rec);
+          fullCust.set(cid, { last: ms, first: ms, invs: new Set([inv]), mon: amt, qty });
         } else {
           if (ms > rec.last) rec.last = ms;
           if (ms < rec.first) rec.first = ms;
@@ -779,9 +3073,36 @@
           rec.mon += amt;
           rec.qty += qty;
         }
-      }, (pct) => showStatus(`Streaming ${file.name} (${(file.size / 1048576).toFixed(1)} MB) — Pass 1/2: ${pct}%`, 'success'));
+      }
 
-      if (!cleanedRows) throw new Error('No valid positive transactions remain after preprocessing.');
+      if (isXlsx) {
+        if (typeof XLSX === 'undefined') {
+          throw new Error('Excel parser failed to load. Check internet connection or upload a .csv file.');
+        }
+        onProgress(`Reading Excel workbook ${file.name}...`);
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+        const firstSheet = wb.SheetNames[0];
+        if (!firstSheet) throw new Error('Excel workbook contains no sheets.');
+        const aoa = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '' });
+        if (aoa.length < 2) throw new Error('Uploaded Excel sheet is empty or missing data rows.');
+        const headers = aoa[0].map(h => String(h ?? '').trim());
+        for (let i = 1; i < aoa.length; i++) {
+          const row = aoa[i];
+          if (!row || !row.some(cell => String(cell ?? '').trim() !== '')) continue;
+          ingestRow(row, headers);
+        }
+      } else {
+        await streamCsvPass(
+          file,
+          ingestRow,
+          (pct) => onProgress(`Parsing ${file.name} (${(file.size / 1048576).toFixed(1)} MB) — ${pct}%`)
+        );
+      }
+
+      if (!cleanedRows) {
+        throw new Error('No valid positive transactions remain after preprocessing.');
+      }
 
       const dayMs = 86400000;
       const refPlusOne = maxMs + dayMs;
@@ -796,7 +3117,7 @@
           Monetary: mon,
           AverageOrderValue: Math.round((mon / Math.max(freq, 1)) * 100) / 100,
           TotalQuantity: Math.round(r.qty * 100) / 100,
-          Tenure: Math.max(1, Math.floor((refPlusOne - r.first) / dayMs)),
+          Tenure: Math.max(1, Math.floor((refPlusOne - r.first) / dayMs))
         });
       }
 
@@ -808,27 +3129,12 @@
         const cutPlusOne = cutoffMs + dayMs;
         const obsCust = new Map();
         const futSpend = new Map();
-        cols = null;
 
-        await streamCsvPass(file, (fields, headers) => {
-          if (!cols) cols = resolveCols(headers);
-          let cid = (fields[cols.cid] || '').trim();
-          if (!cid || cid.toLowerCase() === 'nan' || cid.toLowerCase() === 'none') return;
-          if (cid.endsWith('.0')) cid = cid.slice(0, -2);
-          const inv = (fields[cols.inv] || '').trim();
-          if (!inv || inv.toUpperCase().startsWith('C')) return;
-          const qty = parseFloat(fields[cols.qty]);
-          const price = parseFloat(fields[cols.price]);
-          if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return;
-          const ms = parseDateMs(fields[cols.dt]);
-          if (!Number.isFinite(ms)) return;
-          const amt = qty * price;
-
+        const processHoldoutItem = (cid, inv, qty, amt, ms) => {
           if (ms <= cutoffMs) {
             let rec = obsCust.get(cid);
             if (!rec) {
-              rec = { last: ms, first: ms, invs: new Set([inv]), mon: amt, qty: qty };
-              obsCust.set(cid, rec);
+              obsCust.set(cid, { last: ms, first: ms, invs: new Set([inv]), mon: amt, qty });
             } else {
               if (ms > rec.last) rec.last = ms;
               if (ms < rec.first) rec.first = ms;
@@ -839,7 +3145,30 @@
           } else {
             futSpend.set(cid, (futSpend.get(cid) || 0) + amt);
           }
-        }, (pct) => showStatus(`Computing 90-day holdout ground truth — Pass 2/2: ${pct}%`, 'success'));
+        };
+
+        if (cachedRowsForHoldout) {
+          onProgress('Computing 90-day holdout ground truth...');
+          for (const r of cachedRowsForHoldout) {
+            processHoldoutItem(r.cid, r.inv, r.qty, r.amt, r.ms);
+          }
+        } else {
+          let hCols = null;
+          await streamCsvPass(file, (fields, headers) => {
+            if (!hCols) hCols = resolveCols(headers);
+            let cid = String(fields[hCols.cid] ?? '').trim();
+            if (!cid || ['nan', 'none', 'null'].includes(cid.toLowerCase())) return;
+            if (cid.endsWith('.0')) cid = cid.slice(0, -2);
+            const inv = String(fields[hCols.inv] ?? '').trim();
+            if (!inv || inv.toUpperCase().startsWith('C')) return;
+            const qty = parseFloat(fields[hCols.qty]);
+            const price = parseFloat(fields[hCols.price]);
+            if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return;
+            const ms = parseDateMs(fields[hCols.dt]);
+            if (!Number.isFinite(ms)) return;
+            processHoldoutItem(cid, inv, qty, qty * price, ms);
+          }, (pct) => onProgress(`Computing 90-day holdout ground truth — ${pct}%`));
+        }
 
         const holdoutCustomers = [];
         for (const [cid, r] of obsCust.entries()) {
@@ -853,31 +3182,125 @@
             AverageOrderValue: Math.round((mon / Math.max(freq, 1)) * 100) / 100,
             TotalQuantity: Math.round(r.qty * 100) / 100,
             Tenure: Math.max(1, Math.floor((cutPlusOne - r.first) / dayMs)),
-            Actual_Future_Revenue: Math.round((futSpend.get(cid) || 0) * 100) / 100,
+            Actual_Future_Revenue: Math.round((futSpend.get(cid) || 0) * 100) / 100
           });
         }
         holdout = { cutoff_date: fmtYmd(cutoffMs), customers: holdoutCustomers };
       }
 
+      const monthlySeries = Array.from(monthlyMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([month, revenue]) => ({ month, revenue }));
+
       return {
-        dataset_name: file.name,
-        overview: {
-          raw_rows: rawRows,
-          cleaned_rows: cleanedRows,
-          total_customers: customers.length,
-          total_transactions: uniqueInvoices.size,
-          total_revenue: Math.round(totalRevenue * 100) / 100,
-          date_min: fmtYmd(minMs),
-          date_max: fmtYmd(maxMs),
-          missing_customer_removed: missCust,
-          cancelled_removed: cancelled,
-          non_positive_qty_removed: badQty,
-          non_positive_price_removed: badPrice,
-          invalid_dates_removed: badDate,
-        },
-        customers,
-        holdout,
+        preview: { filename: file.name, headers: previewHeaders, rows: previewRows },
+        monthlySeries,
+        payload: {
+          dataset_name: file.name,
+          overview: {
+            raw_rows: rawRows,
+            cleaned_rows: cleanedRows,
+            total_customers: customers.length,
+            total_transactions: uniqueInvoices.size,
+            total_revenue: Math.round(totalRevenue * 100) / 100,
+            date_min: fmtYmd(minMs),
+            date_max: fmtYmd(maxMs),
+            missing_customer_removed: missCust,
+            cancelled_removed: cancelled,
+            non_positive_qty_removed: badQty,
+            non_positive_price_removed: badPrice,
+            invalid_dates_removed: badDate
+          },
+          customers,
+          holdout
+        }
       };
+    }
+
+    async function handleDatasetFile(file, source = 'upload') {
+      const progressBox = document.getElementById('uploadProgressBox');
+      const progressText = document.getElementById('uploadProgressText');
+      const errorBox = document.getElementById('uploadErrorBox');
+      const predStatus = document.getElementById('predUploadStatus');
+
+      const setProgress = (msg) => {
+        if (source === 'upload') {
+          progressBox.style.display = 'flex';
+          progressText.textContent = msg;
+          errorBox.style.display = 'none';
+        } else {
+          predStatus.textContent = msg;
+          predStatus.style.color = '#1E40AF';
+        }
+      };
+
+      try {
+        const parsed = await parseTransactionFileToPayload(file, setProgress);
+        setProgress(`Scoring ${fmtNum(parsed.payload.customers.length)} customers via Random Forest backend...`);
+
+        const res = await fetch('/api/score-aggregated', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(parsed.payload)
+        });
+        const rawText = await res.text();
+        let json;
+        try { json = JSON.parse(rawText); } catch {
+          throw new Error(`Backend returned HTTP ${res.status}: ${rawText.slice(0, 140)}`);
+        }
+        if (!res.ok) {
+          throw new Error(json.error || `Backend scoring failed (HTTP ${res.status})`);
+        }
+
+        monthlyRevenueSeries = parsed.monthlySeries;
+        uploadPreviewState = parsed.preview;
+        renderAll(json);
+
+        if (source === 'upload') {
+          progressBox.style.display = 'none';
+        } else {
+          predStatus.textContent = `Scored ${fmtNum(json.overview.total_customers)} customers from ${json.dataset_name}`;
+          predStatus.style.color = '#059669';
+        }
+        showAlert(`Dataset "${json.dataset_name}" validated and scored: ${fmtNum(json.overview.total_customers)} customers from ${fmtNum(json.overview.cleaned_rows)} valid rows.`, 'success');
+      } catch (err) {
+        if (source === 'upload') {
+          progressBox.style.display = 'none';
+          errorBox.textContent = err.message;
+          errorBox.style.display = 'block';
+          const badge = document.getElementById('upValidationBadge');
+          badge.textContent = 'Validation Failed';
+          badge.className = 'badge badge-risk';
+          document.getElementById('upStatusText').textContent = 'Error';
+        } else {
+          predStatus.textContent = err.message;
+          predStatus.style.color = '#DC2626';
+        }
+        showAlert('Dataset ingestion error: ' + err.message, 'error');
+      }
+    }
+
+    function wireDropzone(zoneId, inputId, source) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+
+      zone.addEventListener('click', (e) => {
+        if (e.target.id === 'uploadBrowseBtn' || e.target !== input) input.click();
+      });
+      input.addEventListener('change', () => {
+        if (input.files && input.files[0]) handleDatasetFile(input.files[0], source);
+      });
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        zone.classList.add('dragover');
+      });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleDatasetFile(file, source);
+      });
     }
 
     function downloadCsvRows(filename, rows, headers) {
@@ -894,92 +3317,10 @@
       URL.revokeObjectURL(url);
     }
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-      });
-    });
+    wireDropzone('uploadDropzone', 'uploadFileInput', 'upload');
+    wireDropzone('predDropzone', 'predFileInput', 'prediction');
 
-    document.getElementById('customerSelect').addEventListener('change', updateSelectedCustomer);
-    document.getElementById('customerSearch').addEventListener('input', populateCustomerSelect);
-
-    document.getElementById('downloadPredsBtn').addEventListener('click', () => {
-      downloadCsvRows(
-        'customer_clv_predictions.csv',
-        currentData.customers,
-        ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'AverageOrderValue', 'TotalQuantity', 'Tenure', 'PredictedFutureCLV']
-      );
-    });
-
-    document.getElementById('downloadHoldoutBtn').addEventListener('click', () => {
-      const hRows = (currentData.evaluation && currentData.evaluation.holdout_rows) || [];
-      if (hRows.length) {
-        downloadCsvRows(
-          'holdout_actual_vs_predicted.csv',
-          hRows,
-          ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'Predicted_Future_Revenue', 'Actual_Future_Revenue', 'Error', 'Absolute_Error']
-        );
-      }
-    });
-
-    document.getElementById('uploadBtn').addEventListener('click', async () => {
-      const fileInput = document.getElementById('csvFileInput');
-      if (!fileInput.files.length) {
-        showStatus('Please select a CSV file first.', 'error');
-        return;
-      }
-      const file = fileInput.files[0];
-      try {
-        const aggregatedPayload = await streamProcessLargeCSV(file);
-        showStatus(`Scoring ${aggregatedPayload.customers.length.toLocaleString()} customers with 200-tree Random Forest...`, 'success');
-        const res = await fetch('/api/score-aggregated', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(aggregatedPayload),
-        });
-        const rawText = await res.text();
-        let json;
-        try {
-          json = JSON.parse(rawText);
-        } catch {
-          throw new Error(`Server returned HTTP ${res.status}: ${rawText.slice(0, 140)}`);
-        }
-        if (!res.ok) {
-          showStatus(json.error || 'CSV evaluation failed.', 'error');
-          return;
-        }
-        renderAll(json);
-        showStatus(`Successfully scored ${json.dataset_name}: ${json.overview.total_customers.toLocaleString()} customers (${json.overview.cleaned_rows.toLocaleString()} valid rows).`, 'success');
-      } catch (err) {
-        showStatus('Upload failed: ' + err.message, 'error');
-      }
-    });
-
-    document.getElementById('customSimForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
-        Recency: Number(document.getElementById('simRecency').value),
-        Frequency: Number(document.getElementById('simFreq').value),
-        Monetary: Number(document.getElementById('simMon').value),
-        AverageOrderValue: Number(document.getElementById('simAOV').value),
-        TotalQuantity: Number(document.getElementById('simQty').value),
-        Tenure: Number(document.getElementById('simTenure').value),
-      };
-      const res = await fetch('/api/predict-custom', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const rawText = await res.text();
-      let json = {};
-      try { json = JSON.parse(rawText); } catch {}
-      document.getElementById('customResult').textContent =
-        res.ok ? `Predicted 90-Day CLV: ${fmtCurrency(json.predicted_future_clv)}` : (json.error || 'Error');
-    });
-
+    checkBackendHealth();
     renderAll(currentData);
   </script>
 </body>
