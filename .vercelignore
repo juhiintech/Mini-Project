@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.db
+.git/
+tests/
+CLV_Project/best_clv_model.pkl
+CLV_Project/__pycache__/

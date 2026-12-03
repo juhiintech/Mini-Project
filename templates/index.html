@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Lifetime Value (CLV) Prediction Studio</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --navy-dark: #0F172A;
+      --navy: #1E3A8A;
+      --purple: #6D28D9;
+      --slate: #475569;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --danger: #DC2626;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--navy-dark);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem 3rem;
+    }
+    .hero {
+      background: linear-gradient(120deg, #0F172A 0%, #1E3A8A 60%, #6D28D9 100%);
+      color: #FFFFFF;
+      padding: 1.5rem 1.75rem;
+      border-radius: 14px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+      margin-bottom: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0.35rem 0 0;
+      color: #CBD5E1;
+      font-size: 0.9rem;
+    }
+    .upload-box {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .upload-box input[type="file"] {
+      color: #FFFFFF;
+      font-size: 0.82rem;
+      max-width: 220px;
+    }
+    .btn {
+      background: #FFFFFF;
+      color: var(--navy);
+      border: none;
+      border-radius: 8px;
+      padding: 0.5rem 0.95rem;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary {
+      background: linear-gradient(90deg, var(--navy), var(--purple));
+      color: #FFFFFF;
+    }
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.65rem;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--slate);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 1rem;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #EEF2FF;
+      color: var(--navy);
+      border-color: var(--navy);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.15rem;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.15rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.25rem;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .kpi {
+      border-top: 3px solid var(--navy);
+    }
+    .kpi.purple {
+      border-top-color: var(--purple);
+    }
+    .kpi-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--navy-dark);
+      margin-top: 0.25rem;
+    }
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin: 0 0 0.75rem;
+      color: var(--navy-dark);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #F1F5F9;
+      color: var(--slate);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--slate);
+      margin-bottom: 0.25rem;
+    }
+    input[type="number"], select {
+      width: 100%;
+      padding: 0.48rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.88rem;
+      background: #FFFFFF;
+    }
+    .status-banner {
+      padding: 0.65rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .status-banner.error {
+      display: block;
+      background: #FEF2F2;
+      color: var(--danger);
+      border: 1px solid #FECACA;
+    }
+    .status-banner.success {
+      display: block;
+      background: #ECFDF5;
+      color: var(--success);
+      border: 1px solid #A7F3D0;
+    }
+    canvas {
+      max-height: 320px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div>
+        <h1>A Data-Driven Approach to Customer Lifetime Value Prediction</h1>
+        <p>RFM Behavioral Analytics &amp; 200-Tree Random Forest Regressor (90-Day FutureCLV Forecasting)</p>
+      </div>
+      <div class="upload-box">
+        <input type="file" id="csvFileInput" accept=".csv" />
+        <button class="btn" id="uploadBtn" type="button">Upload &amp; Test CSV</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner"></div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="overview">A. Project Overview</button>
+      <button class="tab-btn" data-tab="analytics">B. Customer Analytics</button>
+      <button class="tab-btn" data-tab="prediction">C. CLV Prediction &amp; Accuracy</button>
+      <button class="tab-btn" data-tab="insights">D. Model Insights</button>
+    </nav>
+
+    <!-- Section A -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="grid-4">
+        <div class="card kpi">
+          <div class="kpi-label">Active Dataset</div>
+          <div class="kpi-value" id="ovDataset" style="font-size:1.05rem;">—</div>
+          <div class="kpi-sub" id="ovDateRange">—</div>
+        </div>
+        <div class="card kpi purple">
+          <div class="kpi-label">Total Customers</div>
+          <div class="kpi-value" id="ovCustomers">—</div>
+          <div class="kpi-sub">Unique cleaned CustomerIDs</div>
+        </div>
+        <div class="card kpi">
+          <div class="kpi-label">Total Transactions</div>
+          <div class="kpi-value" id="ovTransactions">—</div>
+          <div class="kpi-sub">Non-cancelled invoices</div>
+        </div>
+        <div class="card kpi purple">
+          <div class="kpi-label">Total Revenue</div>
+          <div class="kpi-value" id="ovRevenue">—</div>
+          <div class="kpi-sub">Quantity &times; UnitPrice</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Project Architecture &amp; Pipeline</h2>
+          <p style="font-size:0.9rem;color:#334155;">
+            This application ingests Kaggle Online Retail transaction logs, cleans invalid/cancelled records,
+            engineers historical <strong>RFM</strong> behavioral features (<code>Recency</code>, <code>Frequency</code>,
+            <code>Monetary</code>, <code>AverageOrderValue</code>, <code>TotalQuantity</code>, <code>Tenure</code>),
+            and runs a trained <strong>Random Forest Regressor</strong> (<code>n_estimators=200</code>,
+            <code>max_depth=10</code>) to predict each customer's 90-day <strong>FutureCLV</strong> without data leakage.
+          </p>
+        </div>
+        <div class="card">
+          <h2>Data Preprocessing Audit</h2>
+          <table>
+            <thead><tr><th>Cleaning Step</th><th>Count</th></tr></thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section B -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="grid-4">
+        <div class="card kpi">
+          <div class="kpi-label">Mean Recency</div>
+          <div class="kpi-value" id="anRecency">—</div>
+          <div class="kpi-sub">Days since last purchase</div>
+        </div>
+        <div class="card kpi purple">
+          <div class="kpi-label">Mean Frequency</div>
+          <div class="kpi-value" id="anFrequency">—</div>
+          <div class="kpi-sub">Invoices per customer</div>
+        </div>
+        <div class="card kpi">
+          <div class="kpi-label">Mean Monetary</div>
+          <div class="kpi-value" id="anMonetary">—</div>
+          <div class="kpi-sub">Historical customer spend</div>
+        </div>
+        <div class="card kpi purple">
+          <div class="kpi-label">Mean Avg Order Value</div>
+          <div class="kpi-value" id="anAOV">—</div>
+          <div class="kpi-sub">Monetary / Frequency</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Top 10 Customers by Historical Spend</h2>
+          <canvas id="topCustomersChart"></canvas>
+        </div>
+        <div class="card">
+          <h2>Top 10 Customer RFM Breakdown</h2>
+          <table>
+            <thead>
+              <tr><th>CustomerID</th><th>Monetary</th><th>Freq</th><th>Recency</th><th>Pred. CLV</th></tr>
+            </thead>
+            <tbody id="top10TableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Customer Purchase Frequency Distribution</h2>
+          <canvas id="freqChart"></canvas>
+        </div>
+        <div class="card">
+          <h2>Customer Revenue Distribution</h2>
+          <canvas id="monChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section C -->
+    <section id="tab-prediction" class="tab-panel">
+      <div class="grid-4">
+        <div class="card kpi">
+          <div class="kpi-label">Test MAE</div>
+          <div class="kpi-value" id="evMAE">—</div>
+          <div class="kpi-sub" id="evSplitInfo">20% temporal holdout</div>
+        </div>
+        <div class="card kpi purple">
+          <div class="kpi-label">Test RMSE</div>
+          <div class="kpi-value" id="evRMSE">—</div>
+          <div class="kpi-sub" id="evCutoff">Cutoff date</div>
+        </div>
+        <div class="card kpi">
+          <div class="kpi-label">Test R&sup2; Score</div>
+          <div class="kpi-value" id="evR2">—</div>
+          <div class="kpi-sub">90-Day FutureCLV accuracy</div>
+        </div>
+        <div class="card kpi purple">
+          <div class="kpi-label">Model Configuration</div>
+          <div class="kpi-value" style="font-size:1.05rem;">Random Forest</div>
+          <div class="kpi-sub">200 trees &bull; max_depth=10</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Actual vs. Predicted 90-Day FutureCLV</h2>
+          <canvas id="scatterChart"></canvas>
+        </div>
+        <div class="card">
+          <h2>Individual Customer Prediction</h2>
+          <label for="customerSelect">Select Customer ID</label>
+          <select id="customerSelect"></select>
+          <div style="margin-top:0.9rem;">
+            <div class="card kpi purple" style="padding:0.85rem;">
+              <div class="kpi-label">Predicted 90-Day FutureCLV</div>
+              <div class="kpi-value" id="selCustCLV">—</div>
+              <div class="kpi-sub" id="selCustMeta">—</div>
+            </div>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0;" />
+          <h2>Custom Customer Simulator</h2>
+          <form id="customSimForm">
+            <div class="form-grid">
+              <div><label>Recency (Days)</label><input type="number" step="1" min="0" id="simRecency" value="18" /></div>
+              <div><label>Frequency (Orders)</label><input type="number" step="1" min="1" id="simFreq" value="7" /></div>
+              <div><label>Monetary ($)</label><input type="number" step="1" min="1" id="simMon" value="950" /></div>
+              <div><label>Avg Order Value ($)</label><input type="number" step="1" min="1" id="simAOV" value="135" /></div>
+              <div><label>Total Quantity</label><input type="number" step="1" min="1" id="simQty" value="140" /></div>
+              <div><label>Tenure (Days)</label><input type="number" step="1" min="1" id="simTenure" value="280" /></div>
+            </div>
+            <button type="submit" class="btn btn-primary">Predict Custom CLV</button>
+            <span id="customResult" style="margin-left:0.75rem;font-weight:700;color:var(--navy);"></span>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section D -->
+    <section id="tab-insights" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Random Forest Feature Importance (%)</h2>
+          <canvas id="importanceChart"></canvas>
+        </div>
+        <div class="card">
+          <h2>Feature Importance Ranking &amp; Interpretation</h2>
+          <table>
+            <thead><tr><th>Feature</th><th>Importance (%)</th></tr></thead>
+            <tbody id="importanceTableBody"></tbody>
+          </table>
+          <p id="insightSummary" style="font-size:0.88rem;color:#334155;margin-top:0.85rem;"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let currentData = {{ initial_data | tojson }};
+    const charts = {};
+
+    function fmtCurrency(val) {
+      return '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function destroyChart(key) {
+      if (charts[key]) {
+        charts[key].destroy();
+        delete charts[key];
+      }
+    }
+
+    function showStatus(msg, type) {
+      const el = document.getElementById('statusBanner');
+      el.textContent = msg;
+      el.className = 'status-banner ' + type;
+    }
+
+    function renderAll(data) {
+      currentData = data;
+      const ov = data.overview;
+      document.getElementById('ovDataset').textContent = data.dataset_name;
+      document.getElementById('ovDateRange').textContent = `${ov.date_min} to ${ov.date_max}`;
+      document.getElementById('ovCustomers').textContent = ov.total_customers.toLocaleString();
+      document.getElementById('ovTransactions').textContent = ov.total_transactions.toLocaleString();
+      document.getElementById('ovRevenue').textContent = fmtCurrency(ov.total_revenue);
+
+      const auditRows = [
+        ['Raw Rows Loaded', ov.raw_rows.toLocaleString()],
+        ['Valid Cleaned Rows', ov.cleaned_rows.toLocaleString()],
+        ['Missing CustomerID Removed', ov.missing_customer_removed.toLocaleString()],
+        ['Cancelled Invoices Removed', ov.cancelled_removed.toLocaleString()],
+        ['Zero/Negative Quantity Removed', ov.non_positive_qty_removed.toLocaleString()],
+        ['Zero/Negative UnitPrice Removed', ov.non_positive_price_removed.toLocaleString()],
+        ['Invalid Dates Removed', ov.invalid_dates_removed.toLocaleString()],
+      ];
+      document.getElementById('auditTableBody').innerHTML = auditRows
+        .map(([k, v]) => `<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`).join('');
+
+      const an = data.analytics;
+      document.getElementById('anRecency').textContent = `${an.mean_recency} d`;
+      document.getElementById('anFrequency').textContent = an.mean_frequency;
+      document.getElementById('anMonetary').textContent = fmtCurrency(an.mean_monetary);
+      document.getElementById('anAOV').textContent = fmtCurrency(an.mean_aov);
+
+      document.getElementById('top10TableBody').innerHTML = an.top_10_customers
+        .map(c => `<tr><td>${c.CustomerID}</td><td>${fmtCurrency(c.Monetary)}</td><td>${c.Frequency}</td><td>${c.Recency}d</td><td><strong>${fmtCurrency(c.PredictedFutureCLV)}</strong></td></tr>`)
+        .join('');
+
+      destroyChart('top10');
+      charts.top10 = new Chart(document.getElementById('topCustomersChart'), {
+        type: 'bar',
+        data: {
+          labels: an.top_10_customers.map(c => c.CustomerID),
+          datasets: [{ label: 'Historical Spend ($)', data: an.top_10_customers.map(c => c.Monetary), backgroundColor: '#1E3A8A' }]
+        },
+        options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+      });
+
+      destroyChart('freq');
+      charts.freq = new Chart(document.getElementById('freqChart'), {
+        type: 'bar',
+        data: {
+          labels: an.frequency_hist.labels,
+          datasets: [{ label: 'Customers', data: an.frequency_hist.counts, backgroundColor: '#1E3A8A' }]
+        },
+        options: { plugins: { legend: { display: false } } }
+      });
+
+      destroyChart('mon');
+      charts.mon = new Chart(document.getElementById('monChart'), {
+        type: 'bar',
+        data: {
+          labels: an.monetary_hist.labels,
+          datasets: [{ label: 'Customers', data: an.monetary_hist.counts, backgroundColor: '#6D28D9' }]
+        },
+        options: { plugins: { legend: { display: false } } }
+      });
+
+      const ev = data.evaluation;
+      if (ev.available) {
+        document.getElementById('evMAE').textContent = fmtCurrency(ev.mae);
+        document.getElementById('evRMSE').textContent = fmtCurrency(ev.rmse);
+        document.getElementById('evR2').textContent = ev.r2.toFixed(4);
+        document.getElementById('evSplitInfo').textContent = `${ev.test_samples} test / ${ev.train_samples} train customers`;
+        document.getElementById('evCutoff').textContent = `Cutoff: ${ev.cutoff_date}`;
+
+        const maxVal = Math.max(10, ...ev.scatter.map(p => Math.max(p.x, p.y)));
+        destroyChart('scatter');
+        charts.scatter = new Chart(document.getElementById('scatterChart'), {
+          type: 'scatter',
+          data: {
+            datasets: [
+              { label: 'Test Customers', data: ev.scatter, backgroundColor: 'rgba(30, 58, 138, 0.72)' },
+              { label: 'Ideal Fit (y = x)', type: 'line', data: [{ x: 0, y: 0 }, { x: maxVal, y: maxVal }], borderColor: '#DC2626', borderDash: [6, 4], pointRadius: 0 }
+            ]
+          },
+          options: {
+            scales: {
+              x: { title: { display: true, text: 'Actual FutureCLV ($)' } },
+              y: { title: { display: true, text: 'Predicted FutureCLV ($)' } }
+            }
+          }
+        });
+      } else {
+        document.getElementById('evMAE').textContent = 'N/A';
+        document.getElementById('evRMSE').textContent = 'N/A';
+        document.getElementById('evR2').textContent = 'N/A';
+        document.getElementById('evCutoff').textContent = ev.reason || 'Unavailable';
+      }
+
+      const sel = document.getElementById('customerSelect');
+      sel.innerHTML = data.customers
+        .map(c => `<option value="${c.CustomerID}">Customer ${c.CustomerID} (Pred: ${fmtCurrency(c.PredictedFutureCLV)})</option>`)
+        .join('');
+      updateSelectedCustomer();
+
+      const imps = data.insights.feature_importance;
+      document.getElementById('importanceTableBody').innerHTML = imps
+        .map(i => `<tr><td>${i.feature}</td><td><strong>${i.importance_pct.toFixed(2)}%</strong></td></tr>`)
+        .join('');
+      if (imps.length >= 3) {
+        document.getElementById('insightSummary').innerHTML =
+          `<strong>${imps[0].feature}</strong> (${imps[0].importance_pct}%) and <strong>${imps[1].feature}</strong> (${imps[1].importance_pct}%) drive the majority of predicted 90-day FutureCLV, followed by <strong>${imps[2].feature}</strong> (${imps[2].importance_pct}%).`;
+      }
+
+      destroyChart('imp');
+      charts.imp = new Chart(document.getElementById('importanceChart'), {
+        type: 'bar',
+        data: {
+          labels: imps.map(i => i.feature).reverse(),
+          datasets: [{ label: 'Importance (%)', data: imps.map(i => i.importance_pct).reverse(), backgroundColor: '#6D28D9' }]
+        },
+        options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+      });
+    }
+
+    function updateSelectedCustomer() {
+      const cid = document.getElementById('customerSelect').value;
+      const cust = currentData.customers.find(c => c.CustomerID === cid);
+      if (!cust) return;
+      document.getElementById('selCustCLV').textContent = fmtCurrency(cust.PredictedFutureCLV);
+      document.getElementById('selCustMeta').textContent =
+        `Recency: ${cust.Recency}d | Frequency: ${cust.Frequency} | Monetary: ${fmtCurrency(cust.Monetary)} | AOV: ${fmtCurrency(cust.AverageOrderValue)} | Qty: ${cust.TotalQuantity} | Tenure: ${cust.Tenure}d`;
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('customerSelect').addEventListener('change', updateSelectedCustomer);
+
+    document.getElementById('uploadBtn').addEventListener('click', async () => {
+      const fileInput = document.getElementById('csvFileInput');
+      if (!fileInput.files.length) {
+        showStatus('Please select a CSV file first.', 'error');
+        return;
+      }
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      showStatus('Processing CSV and evaluating 200-tree Random Forest accuracy...', 'success');
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+        const json = await res.json();
+        if (!res.ok) {
+          showStatus(json.error || 'CSV evaluation failed.', 'error');
+          return;
+        }
+        renderAll(json);
+        showStatus(`Evaluated ${json.dataset_name}: ${json.overview.total_customers} customers scored.`, 'success');
+      } catch (err) {
+        showStatus('Upload failed: ' + err.message, 'error');
+      }
+    });
+
+    document.getElementById('customSimForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        Recency: Number(document.getElementById('simRecency').value),
+        Frequency: Number(document.getElementById('simFreq').value),
+        Monetary: Number(document.getElementById('simMon').value),
+        AverageOrderValue: Number(document.getElementById('simAOV').value),
+        TotalQuantity: Number(document.getElementById('simQty').value),
+        Tenure: Number(document.getElementById('simTenure').value),
+      };
+      const res = await fetch('/api/predict-custom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      document.getElementById('customResult').textContent =
+        res.ok ? `Predicted 90-Day CLV: ${fmtCurrency(json.predicted_future_clv)}` : (json.error || 'Error');
+    });
+
+    renderAll(currentData);
+  </script>
+</body>
+</html>
