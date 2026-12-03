@@ -407,6 +407,162 @@ def analyze_retail_csv_bytes(
     }
 
 
+def _compute_eval_from_holdout_records(
+    holdout_records: list[dict[str, Any]],
+    cutoff_date: str,
+    forest: dict[str, Any],
+) -> dict[str, Any]:
+    """Score chronological holdout records with the 200-tree forest and compute MAE, RMSE, R2."""
+    if not holdout_records:
+        return {"available": False, "reason": "No holdout customers available."}
+
+    y_true: list[float] = []
+    y_pred: list[float] = []
+    rows_out: list[dict[str, Any]] = []
+
+    for rec in holdout_records:
+        vec = [
+            float(rec["Recency"]),
+            float(rec["Frequency"]),
+            float(rec["Monetary"]),
+            float(rec["AverageOrderValue"]),
+            float(rec["TotalQuantity"]),
+            float(rec["Tenure"]),
+        ]
+        actual = round(float(rec["Actual_Future_Revenue"]), 2)
+        pred = round(predict_forest_one(vec, forest), 2)
+        err = round(pred - actual, 2)
+        abs_err = round(abs(err), 2)
+        y_true.append(actual)
+        y_pred.append(pred)
+        rows_out.append(
+            {
+                "CustomerID": str(rec["CustomerID"]),
+                "Recency": float(rec["Recency"]),
+                "Frequency": int(rec["Frequency"]),
+                "Monetary": round(float(rec["Monetary"]), 2),
+                "Actual_Future_Revenue": actual,
+                "Predicted_Future_Revenue": pred,
+                "Error": err,
+                "Absolute_Error": abs_err,
+            }
+        )
+
+    n = len(y_true)
+    mae = sum(abs(a - p) for a, p in zip(y_true, y_pred)) / n
+    mse = sum((a - p) ** 2 for a, p in zip(y_true, y_pred)) / n
+    rmse = math.sqrt(mse)
+    mean_y = sum(y_true) / n
+    ss_tot = sum((a - mean_y) ** 2 for a in y_true)
+    r2 = (1.0 - sum((a - p) ** 2 for a, p in zip(y_true, y_pred)) / ss_tot) if ss_tot > 0 else 0.0
+
+    rows_out.sort(key=lambda r: r["Actual_Future_Revenue"], reverse=True)
+    step = max(1, n // 450)
+    scatter_points = [{"x": y_true[i], "y": y_pred[i]} for i in range(0, n, step)]
+
+    return {
+        "available": True,
+        "cutoff_date": cutoff_date,
+        "train_samples": "Pre-trained",
+        "test_samples": n,
+        "mae": round(mae, 2),
+        "rmse": round(rmse, 2),
+        "r2": round(r2, 4),
+        "scatter": scatter_points,
+        "holdout_rows": rows_out,
+    }
+
+
+def score_aggregated_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """
+    Score pre-aggregated customer RFM summaries (sent from browser streaming parser for
+    large 90MB+ CSVs that exceed Vercel's 4.5MB serverless body limit).
+    """
+    customers_raw = payload.get("customers") or []
+    if not customers_raw:
+        raise ValueError("No valid customer records found in uploaded dataset.")
+
+    forest = load_exported_forest()
+    customers_list: list[dict[str, Any]] = []
+    for feat in customers_raw:
+        vec = [
+            float(feat["Recency"]),
+            float(feat["Frequency"]),
+            float(feat["Monetary"]),
+            float(feat["AverageOrderValue"]),
+            float(feat["TotalQuantity"]),
+            float(feat["Tenure"]),
+        ]
+        pred_clv = round(predict_forest_one(vec, forest), 2)
+        customers_list.append(
+            {
+                "CustomerID": str(feat["CustomerID"]),
+                "Recency": float(feat["Recency"]),
+                "Frequency": int(feat["Frequency"]),
+                "Monetary": round(float(feat["Monetary"]), 2),
+                "AverageOrderValue": round(float(feat["AverageOrderValue"]), 2),
+                "TotalQuantity": round(float(feat["TotalQuantity"]), 2),
+                "Tenure": float(feat["Tenure"]),
+                "PredictedFutureCLV": pred_clv,
+            }
+        )
+
+    customers_sorted_spend = sorted(customers_list, key=lambda x: x["Monetary"], reverse=True)
+    customers_sorted_clv = sorted(
+        customers_list, key=lambda x: x["PredictedFutureCLV"], reverse=True
+    )
+
+    n_cust = len(customers_list)
+    mean_rec = round(sum(c["Recency"] for c in customers_list) / n_cust, 1)
+    mean_freq = round(sum(c["Frequency"] for c in customers_list) / n_cust, 2)
+    mean_mon = round(sum(c["Monetary"] for c in customers_list) / n_cust, 2)
+    mean_aov = round(sum(c["AverageOrderValue"] for c in customers_list) / n_cust, 2)
+
+    holdout_info = payload.get("holdout") or {}
+    if holdout_info.get("customers"):
+        temporal_eval = _compute_eval_from_holdout_records(
+            holdout_info["customers"],
+            cutoff_date=str(holdout_info.get("cutoff_date", "")),
+            forest=forest,
+        )
+    else:
+        temporal_eval = {
+            "available": False,
+            "reason": str(holdout_info.get("reason") or "Dataset span <= 90 days; no holdout ground truth."),
+        }
+
+    feat_names = forest["feature_names"]
+    feat_imps = forest["feature_importances"]
+    imp_list = sorted(
+        [
+            {"feature": name, "importance_pct": round(imp * 100.0, 2)}
+            for name, imp in zip(feat_names, feat_imps)
+        ],
+        key=lambda x: x["importance_pct"],
+        reverse=True,
+    )
+
+    return {
+        "dataset_name": str(payload.get("dataset_name", "uploaded.csv")),
+        "overview": payload.get("overview", {}),
+        "analytics": {
+            "mean_recency": mean_rec,
+            "mean_frequency": mean_freq,
+            "mean_monetary": mean_mon,
+            "mean_aov": mean_aov,
+            "top_10_customers": customers_sorted_spend[:10],
+            "frequency_hist": _build_histogram([float(c["Frequency"]) for c in customers_list], bins=15),
+            "monetary_hist": _build_histogram([float(c["Monetary"]) for c in customers_list], bins=15),
+        },
+        "evaluation": temporal_eval,
+        "insights": {
+            "model_params": forest["params"],
+            "feature_importance": imp_list,
+        },
+        "customers": customers_sorted_clv,
+    }
+
+
 @lru_cache(maxsize=1)
 def get_default_analysis() -> dict[str, Any]:
     """Analyze the bundled sample Online Retail dataset once and cache in memory."""

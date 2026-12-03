@@ -374,14 +374,21 @@
         </div>
         <div class="card">
           <h2>Individual Customer Prediction</h2>
+          <label for="customerSearch">Filter / Search Customer ID</label>
+          <input type="text" id="customerSearch" placeholder="Type Customer ID..." style="width:100%;padding:0.44rem 0.6rem;border:1px solid var(--border);border-radius:7px;margin-bottom:0.45rem;font-size:0.86rem;" />
           <label for="customerSelect">Select Customer ID</label>
           <select id="customerSelect"></select>
-          <div style="margin-top:0.9rem;">
+          <div style="margin-top:0.85rem;">
             <div class="card kpi purple" style="padding:0.85rem;">
-              <div class="kpi-label">Predicted 90-Day FutureCLV</div>
+              <div class="kpi-label">Forward Predicted 90-Day FutureCLV</div>
               <div class="kpi-value" id="selCustCLV">—</div>
               <div class="kpi-sub" id="selCustMeta">—</div>
+              <div class="kpi-sub" id="selCustHoldout" style="color:var(--navy);font-weight:600;margin-top:0.35rem;">—</div>
             </div>
+          </div>
+          <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="downloadPredsBtn">Download Predictions CSV</button>
+            <button type="button" class="btn" id="downloadHoldoutBtn" style="border:1px solid var(--border);">Download Holdout Errors CSV</button>
           </div>
           <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0;" />
           <h2>Custom Customer Simulator</h2>
@@ -397,6 +404,21 @@
             <button type="submit" class="btn btn-primary">Predict Custom CLV</button>
             <span id="customResult" style="margin-left:0.75rem;font-weight:700;color:var(--navy);"></span>
           </form>
+        </div>
+      </div>
+
+      <div class="card" id="holdoutTableCard" style="display:none;margin-top:0.5rem;">
+        <h2>Holdout Customers: Prediction vs. Actual 90-Day Revenue &amp; Error</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>CustomerID</th><th>Recency</th><th>Freq</th><th>Monetary</th>
+                <th>Predicted 90d</th><th>Actual 90d</th><th>Error (Pred - Actual)</th>
+              </tr>
+            </thead>
+            <tbody id="holdoutTableBody"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -534,11 +556,20 @@
         document.getElementById('evCutoff').textContent = ev.reason || 'Unavailable';
       }
 
-      const sel = document.getElementById('customerSelect');
-      sel.innerHTML = data.customers
-        .map(c => `<option value="${c.CustomerID}">Customer ${c.CustomerID} (Pred: ${fmtCurrency(c.PredictedFutureCLV)})</option>`)
-        .join('');
-      updateSelectedCustomer();
+      populateCustomerSelect();
+
+      const holdoutCard = document.getElementById('holdoutTableCard');
+      const holdoutBtn = document.getElementById('downloadHoldoutBtn');
+      if (ev.available && ev.holdout_rows && ev.holdout_rows.length) {
+        holdoutCard.style.display = 'block';
+        holdoutBtn.style.display = 'inline-block';
+        document.getElementById('holdoutTableBody').innerHTML = ev.holdout_rows.slice(0, 100)
+          .map(r => `<tr><td>${r.CustomerID}</td><td>${r.Recency}d</td><td>${r.Frequency}</td><td>${fmtCurrency(r.Monetary)}</td><td>${fmtCurrency(r.Predicted_Future_Revenue)}</td><td><strong>${fmtCurrency(r.Actual_Future_Revenue)}</strong></td><td style="color:${Math.abs(r.Error) > 100 ? '#DC2626' : '#0F172A'}">${fmtCurrency(r.Error)}</td></tr>`)
+          .join('');
+      } else {
+        holdoutCard.style.display = 'none';
+        holdoutBtn.style.display = 'none';
+      }
 
       const imps = data.insights.feature_importance;
       document.getElementById('importanceTableBody').innerHTML = imps
@@ -560,13 +591,307 @@
       });
     }
 
+    function populateCustomerSelect() {
+      const sel = document.getElementById('customerSelect');
+      const prevSearch = (document.getElementById('customerSearch').value || '').trim().toLowerCase();
+      const filteredCustomers = prevSearch
+        ? currentData.customers.filter(c => String(c.CustomerID).toLowerCase().includes(prevSearch))
+        : currentData.customers;
+      sel.innerHTML = filteredCustomers.slice(0, 2000)
+        .map(c => `<option value="${c.CustomerID}">Customer ${c.CustomerID} (Pred: ${fmtCurrency(c.PredictedFutureCLV)})</option>`)
+        .join('');
+      updateSelectedCustomer();
+    }
+
     function updateSelectedCustomer() {
       const cid = document.getElementById('customerSelect').value;
       const cust = currentData.customers.find(c => c.CustomerID === cid);
-      if (!cust) return;
+      if (!cust) {
+        document.getElementById('selCustCLV').textContent = '—';
+        document.getElementById('selCustMeta').textContent = 'No matching customer';
+        document.getElementById('selCustHoldout').textContent = '';
+        return;
+      }
       document.getElementById('selCustCLV').textContent = fmtCurrency(cust.PredictedFutureCLV);
       document.getElementById('selCustMeta').textContent =
         `Recency: ${cust.Recency}d | Frequency: ${cust.Frequency} | Monetary: ${fmtCurrency(cust.Monetary)} | AOV: ${fmtCurrency(cust.AverageOrderValue)} | Qty: ${cust.TotalQuantity} | Tenure: ${cust.Tenure}d`;
+
+      const holdoutEl = document.getElementById('selCustHoldout');
+      const hRows = (currentData.evaluation && currentData.evaluation.holdout_rows) || [];
+      const hMatch = hRows.find(r => r.CustomerID === cid);
+      if (hMatch) {
+        holdoutEl.textContent = `Holdout Ground Truth (90d) -> Predicted: ${fmtCurrency(hMatch.Predicted_Future_Revenue)} | Actual: ${fmtCurrency(hMatch.Actual_Future_Revenue)} | Error: ${fmtCurrency(hMatch.Error)}`;
+      } else {
+        holdoutEl.textContent = '';
+      }
+    }
+
+    function parseCsvLine(line) {
+      const out = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          out.push(cur);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur);
+      return out;
+    }
+
+    function parseDateMs(raw) {
+      const s = (raw || '').trim();
+      if (!s) return NaN;
+      // Handle YYYY-MM-DD[ HH:MM:SS]
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+        const t = Date.parse(s.replace(' ', 'T'));
+        if (!Number.isNaN(t)) return t;
+      }
+      // Handle MM/DD/YYYY or DD/MM/YYYY with optional HH:MM[:SS]
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        const a = parseInt(m[1], 10);
+        const b = parseInt(m[2], 10);
+        const yr = parseInt(m[3], 10);
+        const hr = m[4] ? parseInt(m[4], 10) : 0;
+        const mn = m[5] ? parseInt(m[5], 10) : 0;
+        const sc = m[6] ? parseInt(m[6], 10) : 0;
+        const month = a > 12 ? b - 1 : a - 1;
+        const day = a > 12 ? a : b;
+        return Date.UTC(yr, month, day, hr, mn, sc);
+      }
+      return Date.parse(s);
+    }
+
+    function fmtYmd(ms) {
+      return new Date(ms).toISOString().slice(0, 10);
+    }
+
+    async function streamCsvPass(file, onRow, onProgress) {
+      const chunkSize = 2 * 1024 * 1024;
+      const decoder = new TextDecoder('utf-8');
+      let offset = 0;
+      let leftover = '';
+      let headers = null;
+
+      while (offset < file.size) {
+        const slice = file.slice(offset, offset + chunkSize);
+        const buf = await slice.arrayBuffer();
+        const isLast = (offset + chunkSize) >= file.size;
+        const text = leftover + decoder.decode(buf, { stream: !isLast });
+        const lines = text.split(/\r?\n/);
+        leftover = isLast ? '' : (lines.pop() || '');
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line) continue;
+          if (!headers) {
+            headers = parseCsvLine(line.replace(/^\uFEFF/, '')).map(h => h.trim());
+            continue;
+          }
+          onRow(parseCsvLine(line), headers);
+        }
+        offset += chunkSize;
+        if (onProgress) onProgress(Math.min(100, Math.round((offset / file.size) * 100)));
+      }
+      if (leftover && headers) {
+        onRow(parseCsvLine(leftover), headers);
+      }
+      return headers || [];
+    }
+
+    function resolveCols(headers) {
+      const lower = {};
+      headers.forEach((h, idx) => { lower[h.toLowerCase().replace(/[\s_-]+/g, '')] = idx; });
+      const find = (names) => {
+        for (const n of names) {
+          if (lower[n] !== undefined) return lower[n];
+        }
+        return -1;
+      };
+      return {
+        cid: find(['customerid', 'custid']),
+        inv: find(['invoice', 'invoiceno', 'orderid']),
+        dt: find(['invoicedate', 'orderdate', 'date']),
+        qty: find(['quantity', 'qty']),
+        price: find(['price', 'unitprice']),
+      };
+    }
+
+    async function streamProcessLargeCSV(file) {
+      let cols = null;
+      let rawRows = 0, cleanedRows = 0, missCust = 0, cancelled = 0, badQty = 0, badPrice = 0, badDate = 0;
+      let totalRevenue = 0;
+      let minMs = Infinity, maxMs = -Infinity;
+      const uniqueInvoices = new Set();
+      const fullCust = new Map();
+
+      await streamCsvPass(file, (fields, headers) => {
+        if (!cols) {
+          cols = resolveCols(headers);
+          if (cols.cid < 0 || cols.inv < 0 || cols.dt < 0 || cols.qty < 0 || cols.price < 0) {
+            throw new Error('Missing required columns. Expected Invoice/InvoiceNo, InvoiceDate, Quantity, Price/UnitPrice, Customer ID.');
+          }
+        }
+        rawRows++;
+        let cid = (fields[cols.cid] || '').trim();
+        if (!cid || cid.toLowerCase() === 'nan' || cid.toLowerCase() === 'none') { missCust++; return; }
+        if (cid.endsWith('.0')) cid = cid.slice(0, -2);
+
+        const inv = (fields[cols.inv] || '').trim();
+        if (!inv || inv.toUpperCase().startsWith('C')) { cancelled++; return; }
+
+        const qty = parseFloat(fields[cols.qty]);
+        if (!Number.isFinite(qty) || qty <= 0) { badQty++; return; }
+
+        const price = parseFloat(fields[cols.price]);
+        if (!Number.isFinite(price) || price <= 0) { badPrice++; return; }
+
+        const ms = parseDateMs(fields[cols.dt]);
+        if (!Number.isFinite(ms)) { badDate++; return; }
+
+        const amt = qty * price;
+        cleanedRows++;
+        totalRevenue += amt;
+        uniqueInvoices.add(inv);
+        if (ms < minMs) minMs = ms;
+        if (ms > maxMs) maxMs = ms;
+
+        let rec = fullCust.get(cid);
+        if (!rec) {
+          rec = { last: ms, first: ms, invs: new Set([inv]), mon: amt, qty: qty };
+          fullCust.set(cid, rec);
+        } else {
+          if (ms > rec.last) rec.last = ms;
+          if (ms < rec.first) rec.first = ms;
+          rec.invs.add(inv);
+          rec.mon += amt;
+          rec.qty += qty;
+        }
+      }, (pct) => showStatus(`Streaming ${file.name} (${(file.size / 1048576).toFixed(1)} MB) — Pass 1/2: ${pct}%`, 'success'));
+
+      if (!cleanedRows) throw new Error('No valid positive transactions remain after preprocessing.');
+
+      const dayMs = 86400000;
+      const refPlusOne = maxMs + dayMs;
+      const customers = [];
+      for (const [cid, r] of fullCust.entries()) {
+        const freq = r.invs.size;
+        const mon = Math.round(r.mon * 100) / 100;
+        customers.push({
+          CustomerID: cid,
+          Recency: Math.max(0, Math.floor((refPlusOne - r.last) / dayMs)),
+          Frequency: freq,
+          Monetary: mon,
+          AverageOrderValue: Math.round((mon / Math.max(freq, 1)) * 100) / 100,
+          TotalQuantity: Math.round(r.qty * 100) / 100,
+          Tenure: Math.max(1, Math.floor((refPlusOne - r.first) / dayMs)),
+        });
+      }
+
+      const spanDays = Math.floor((maxMs - minMs) / dayMs);
+      let holdout = { reason: `Dataset spans ${spanDays} days; > 90 days needed for holdout evaluation.` };
+
+      if (spanDays > 90) {
+        const cutoffMs = maxMs - 90 * dayMs;
+        const cutPlusOne = cutoffMs + dayMs;
+        const obsCust = new Map();
+        const futSpend = new Map();
+        cols = null;
+
+        await streamCsvPass(file, (fields, headers) => {
+          if (!cols) cols = resolveCols(headers);
+          let cid = (fields[cols.cid] || '').trim();
+          if (!cid || cid.toLowerCase() === 'nan' || cid.toLowerCase() === 'none') return;
+          if (cid.endsWith('.0')) cid = cid.slice(0, -2);
+          const inv = (fields[cols.inv] || '').trim();
+          if (!inv || inv.toUpperCase().startsWith('C')) return;
+          const qty = parseFloat(fields[cols.qty]);
+          const price = parseFloat(fields[cols.price]);
+          if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return;
+          const ms = parseDateMs(fields[cols.dt]);
+          if (!Number.isFinite(ms)) return;
+          const amt = qty * price;
+
+          if (ms <= cutoffMs) {
+            let rec = obsCust.get(cid);
+            if (!rec) {
+              rec = { last: ms, first: ms, invs: new Set([inv]), mon: amt, qty: qty };
+              obsCust.set(cid, rec);
+            } else {
+              if (ms > rec.last) rec.last = ms;
+              if (ms < rec.first) rec.first = ms;
+              rec.invs.add(inv);
+              rec.mon += amt;
+              rec.qty += qty;
+            }
+          } else {
+            futSpend.set(cid, (futSpend.get(cid) || 0) + amt);
+          }
+        }, (pct) => showStatus(`Computing 90-day holdout ground truth — Pass 2/2: ${pct}%`, 'success'));
+
+        const holdoutCustomers = [];
+        for (const [cid, r] of obsCust.entries()) {
+          const freq = r.invs.size;
+          const mon = Math.round(r.mon * 100) / 100;
+          holdoutCustomers.push({
+            CustomerID: cid,
+            Recency: Math.max(0, Math.floor((cutPlusOne - r.last) / dayMs)),
+            Frequency: freq,
+            Monetary: mon,
+            AverageOrderValue: Math.round((mon / Math.max(freq, 1)) * 100) / 100,
+            TotalQuantity: Math.round(r.qty * 100) / 100,
+            Tenure: Math.max(1, Math.floor((cutPlusOne - r.first) / dayMs)),
+            Actual_Future_Revenue: Math.round((futSpend.get(cid) || 0) * 100) / 100,
+          });
+        }
+        holdout = { cutoff_date: fmtYmd(cutoffMs), customers: holdoutCustomers };
+      }
+
+      return {
+        dataset_name: file.name,
+        overview: {
+          raw_rows: rawRows,
+          cleaned_rows: cleanedRows,
+          total_customers: customers.length,
+          total_transactions: uniqueInvoices.size,
+          total_revenue: Math.round(totalRevenue * 100) / 100,
+          date_min: fmtYmd(minMs),
+          date_max: fmtYmd(maxMs),
+          missing_customer_removed: missCust,
+          cancelled_removed: cancelled,
+          non_positive_qty_removed: badQty,
+          non_positive_price_removed: badPrice,
+          invalid_dates_removed: badDate,
+        },
+        customers,
+        holdout,
+      };
+    }
+
+    function downloadCsvRows(filename, rows, headers) {
+      const lines = [headers.join(',')];
+      for (const r of rows) {
+        lines.push(headers.map(h => JSON.stringify(r[h] ?? '')).join(','));
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -579,6 +904,26 @@
     });
 
     document.getElementById('customerSelect').addEventListener('change', updateSelectedCustomer);
+    document.getElementById('customerSearch').addEventListener('input', populateCustomerSelect);
+
+    document.getElementById('downloadPredsBtn').addEventListener('click', () => {
+      downloadCsvRows(
+        'customer_clv_predictions.csv',
+        currentData.customers,
+        ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'AverageOrderValue', 'TotalQuantity', 'Tenure', 'PredictedFutureCLV']
+      );
+    });
+
+    document.getElementById('downloadHoldoutBtn').addEventListener('click', () => {
+      const hRows = (currentData.evaluation && currentData.evaluation.holdout_rows) || [];
+      if (hRows.length) {
+        downloadCsvRows(
+          'holdout_actual_vs_predicted.csv',
+          hRows,
+          ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'Predicted_Future_Revenue', 'Actual_Future_Revenue', 'Error', 'Absolute_Error']
+        );
+      }
+    });
 
     document.getElementById('uploadBtn').addEventListener('click', async () => {
       const fileInput = document.getElementById('csvFileInput');
@@ -586,18 +931,28 @@
         showStatus('Please select a CSV file first.', 'error');
         return;
       }
-      const fd = new FormData();
-      fd.append('file', fileInput.files[0]);
-      showStatus('Processing CSV and evaluating 200-tree Random Forest accuracy...', 'success');
+      const file = fileInput.files[0];
       try {
-        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
-        const json = await res.json();
+        const aggregatedPayload = await streamProcessLargeCSV(file);
+        showStatus(`Scoring ${aggregatedPayload.customers.length.toLocaleString()} customers with 200-tree Random Forest...`, 'success');
+        const res = await fetch('/api/score-aggregated', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(aggregatedPayload),
+        });
+        const rawText = await res.text();
+        let json;
+        try {
+          json = JSON.parse(rawText);
+        } catch {
+          throw new Error(`Server returned HTTP ${res.status}: ${rawText.slice(0, 140)}`);
+        }
         if (!res.ok) {
           showStatus(json.error || 'CSV evaluation failed.', 'error');
           return;
         }
         renderAll(json);
-        showStatus(`Evaluated ${json.dataset_name}: ${json.overview.total_customers} customers scored.`, 'success');
+        showStatus(`Successfully scored ${json.dataset_name}: ${json.overview.total_customers.toLocaleString()} customers (${json.overview.cleaned_rows.toLocaleString()} valid rows).`, 'success');
       } catch (err) {
         showStatus('Upload failed: ' + err.message, 'error');
       }
@@ -618,7 +973,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const json = await res.json();
+      const rawText = await res.text();
+      let json = {};
+      try { json = JSON.parse(rawText); } catch {}
       document.getElementById('customResult').textContent =
         res.ok ? `Predicted 90-Day CLV: ${fmtCurrency(json.predicted_future_clv)}` : (json.error || 'Error');
     });

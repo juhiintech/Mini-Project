@@ -9,6 +9,7 @@ from vercel_clv_engine import (
     get_default_analysis,
     load_exported_forest,
     predict_forest_one,
+    score_aggregated_payload,
 )
 
 
@@ -56,6 +57,21 @@ def api_analyze():
         return jsonify({"error": str(exc)}), 400
     except Exception as exc:
         return jsonify({"error": f"Failed to process CSV: {exc}"}), 500
+
+
+@app.route("/api/score-aggregated", methods=["POST"])
+def api_score_aggregated():
+    """Score pre-aggregated customer RFM payloads so 90MB+ CSVs work seamlessly on Vercel."""
+    payload = request.get_json(silent=True)
+    if not payload or not isinstance(payload, dict):
+        return jsonify({"error": "Invalid JSON payload."}), 400
+    try:
+        result = score_aggregated_payload(payload)
+        return jsonify(result)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Scoring error: {exc}"}), 500
 
 
 @app.route("/api/predict-custom", methods=["POST"])
